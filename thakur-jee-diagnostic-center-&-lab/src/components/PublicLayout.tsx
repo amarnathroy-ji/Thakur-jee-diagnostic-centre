@@ -147,7 +147,7 @@ export default function PublicLayout({
       {/* Quiet, Structured Footer */}
       <footer className="bg-[#1C1917] text-stone-300 border-t border-stone-800">
         <div className="max-w-[1200px] mx-auto px-6 py-14">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-10 border-b border-stone-800">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-10 pb-10 border-b border-stone-800">
             <div className="space-y-3">
               <div className="flex items-center gap-2.5">
                 <img
@@ -191,25 +191,9 @@ export default function PublicLayout({
                     Test Categories
                   </a>
                 </li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-semibold text-white mb-4">Appointments &amp; Access</h3>
-              <ul className="space-y-2.5 text-sm text-stone-400">
-                <li>
-                  <a href="/book-appointment" onClick={(e) => handleLink(e, '/book-appointment')} className="hover:text-white transition-colors">
-                    Book Appointment
-                  </a>
-                </li>
                 <li>
                   <a href="/contact" onClick={(e) => handleLink(e, '/contact')} className="hover:text-white transition-colors">
-                    Contact &amp; Directions
-                  </a>
-                </li>
-                <li>
-                  <a href="/login" onClick={(e) => handleLink(e, '/login')} className="hover:text-white transition-colors">
-                    Login / Sign Up
+                    Contact Us
                   </a>
                 </li>
               </ul>

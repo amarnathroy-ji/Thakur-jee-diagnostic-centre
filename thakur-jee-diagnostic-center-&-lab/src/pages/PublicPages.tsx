@@ -1,11 +1,21 @@
 import React, { useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { ArrowRight, CheckCircle2, FileText, Paperclip, Search, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  FileText,
+  Home,
+  MapPin,
+  Paperclip,
+  Search,
+  X,
+} from 'lucide-react';
 import {
   createPublicAppointment,
   formatFriendlyFirestoreError,
 } from '../lib/firestoreService';
-import type { Appointment, BusinessSettings, TestCategory } from '../types';
+import type { Appointment, BusinessSettings, CollectionType, TestCategory } from '../types';
 
 const HERO_IMAGE = '/src/assets/images/hero_thakur_jee_1797278860226.jpg';
 const PATHOLOGY_IMAGE = '/src/assets/images/pathology_biochemistry_1797272620342.jpg';
@@ -589,6 +599,7 @@ function readFileAsBase64(file: File): Promise<string> {
 
 export function BookAppointmentPage({
   categories,
+  settings,
   presetCategoryId,
   currentUser,
   onNavigate,
@@ -602,6 +613,11 @@ export function BookAppointmentPage({
   const [testCategoryId, setTestCategoryId] = useState<string>(presetCategoryId ?? '');
   const [appointmentDate, setAppointmentDate] = useState(today);
   const [preferredTime, setPreferredTime] = useState(TIME_SLOTS[0]);
+  const [collectionType, setCollectionType] = useState<CollectionType>('CENTER_VISIT');
+  const [homeStreet, setHomeStreet] = useState('');
+  const [homeLandmark, setHomeLandmark] = useState('');
+  const [homeCity, setHomeCity] = useState('Bhaunathpur');
+  const [homePincode, setHomePincode] = useState('');
   const [message, setMessage] = useState('');
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -648,6 +664,31 @@ export function BookAppointmentPage({
       return;
     }
 
+    let homeCollectionAddress = '';
+    if (collectionType === 'HOME_COLLECTION') {
+      const street = homeStreet.trim();
+      const landmark = homeLandmark.trim();
+      const city = homeCity.trim();
+      const pincode = homePincode.trim();
+
+      if (street.length < 5) {
+        setError('Please enter your house/flat number, street, and locality for home collection.');
+        return;
+      }
+      if (city.length < 2) {
+        setError('Please enter your city or village name for home collection.');
+        return;
+      }
+      if (!/^[1-9][0-9]{5}$/.test(pincode)) {
+        setError('Please enter a valid 6-digit PIN code for home collection.');
+        return;
+      }
+      const addressParts = [street];
+      if (landmark) addressParts.push(`Near ${landmark}`);
+      addressParts.push(`${city} - ${pincode}`);
+      homeCollectionAddress = addressParts.join(', ').slice(0, 350);
+    }
+
     setSubmitting(true);
 
     try {
@@ -671,6 +712,8 @@ export function BookAppointmentPage({
         category: selectedCategory,
         appointmentDate,
         preferredTime,
+        collectionType,
+        homeCollectionAddress,
         message,
         reportAttachment,
       });
@@ -783,6 +826,23 @@ export function BookAppointmentPage({
                 {confirmation.mobileNumber}
               </dd>
             </div>
+            <div>
+              <dt className="text-stone-500">Sample Collection Mode</dt>
+              <dd className="font-medium text-[#1C1917] mt-0.5">
+                {confirmation.collectionType === 'HOME_COLLECTION'
+                  ? 'Home Sample Collection'
+                  : 'Diagnostic Center Visit'}
+              </dd>
+            </div>
+            {confirmation.collectionType === 'HOME_COLLECTION' && confirmation.homeCollectionAddress && (
+              <div className="sm:col-span-2">
+                <dt className="text-stone-500">Home Collection Address</dt>
+                <dd className="font-medium text-[#1B6B4A] mt-0.5 inline-flex items-start gap-1.5">
+                  <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{confirmation.homeCollectionAddress}</span>
+                </dd>
+              </div>
+            )}
             {confirmation.hasReport && confirmation.reportOriginalName && (
               <div className="sm:col-span-2">
                 <dt className="text-stone-500">Attached Previous Report / Prescription</dt>
@@ -811,6 +871,11 @@ export function BookAppointmentPage({
                 setPatientName(currentUser?.displayName || '');
                 setMobileNumber('');
                 setEmail(currentUser?.email || '');
+                setCollectionType('CENTER_VISIT');
+                setHomeStreet('');
+                setHomeLandmark('');
+                setHomeCity('Bhaunathpur');
+                setHomePincode('');
                 setMessage('');
               }}
               className="px-5 py-2.5 text-sm font-semibold text-white bg-[#7A1C33] hover:bg-[#5B1224] rounded-md cursor-pointer"
@@ -935,6 +1000,145 @@ export function BookAppointmentPage({
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* Sample Collection Mode & Home Collection Address Section */}
+          <div className="space-y-4">
+            <div>
+              <span className="block text-sm font-semibold text-stone-800 mb-2">
+                Sample Collection Mode *
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCollectionType('CENTER_VISIT')}
+                  aria-pressed={collectionType === 'CENTER_VISIT'}
+                  className={`text-left p-4 rounded-lg border transition-colors cursor-pointer ${
+                    collectionType === 'CENTER_VISIT'
+                      ? 'border-[#7A1C33] bg-[#7A1C33]/[0.04]'
+                      : 'border-stone-200 bg-white hover:border-stone-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-semibold text-sm text-[#1C1917]">
+                    <Building2
+                      className={`w-4 h-4 shrink-0 ${
+                        collectionType === 'CENTER_VISIT' ? 'text-[#7A1C33]' : 'text-stone-400'
+                      }`}
+                    />
+                    <span>Diagnostic Center Visit</span>
+                  </div>
+                  <p className="text-xs text-stone-600 mt-1">
+                    Visit THAKUR JEE Lab at NH 33, Bhaunathpur.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCollectionType('HOME_COLLECTION')}
+                  aria-pressed={collectionType === 'HOME_COLLECTION'}
+                  className={`text-left p-4 rounded-lg border transition-colors cursor-pointer ${
+                    collectionType === 'HOME_COLLECTION'
+                      ? 'border-[#1B6B4A] bg-[#1B6B4A]/[0.05]'
+                      : 'border-stone-200 bg-white hover:border-stone-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-semibold text-sm text-[#1C1917]">
+                    <Home
+                      className={`w-4 h-4 shrink-0 ${
+                        collectionType === 'HOME_COLLECTION' ? 'text-[#1B6B4A]' : 'text-stone-400'
+                      }`}
+                    />
+                    <span>Home Sample Collection</span>
+                  </div>
+                  <p className="text-xs text-stone-600 mt-1">
+                    {settings?.homeCollectionHours ?? 'Daily 6:30 AM – 11:30 AM'} · Phlebotomist visits your home.
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            {collectionType === 'HOME_COLLECTION' && (
+              <div className="bg-[#1B6B4A]/[0.03] border border-[#1B6B4A]/30 rounded-lg p-5 space-y-4">
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-[#1B6B4A] shrink-0 mt-0.5" />
+                  <div>
+                    <h2 className="text-sm font-bold text-[#1C1917]">Home Collection Address</h2>
+                    <p className="text-xs text-stone-600 mt-0.5">
+                      Provide your complete residential address so our sample collection technician can locate your home easily.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="md:col-span-2">
+                    <label htmlFor="homeStreet" className="block text-xs font-semibold text-stone-800 mb-1.5">
+                      House / Flat No., Street &amp; Locality *
+                    </label>
+                    <input
+                      id="homeStreet"
+                      type="text"
+                      required
+                      minLength={5}
+                      maxLength={180}
+                      value={homeStreet}
+                      onChange={(e) => setHomeStreet(e.target.value)}
+                      placeholder="e.g. House No. 14, Ward 5, Main Road, Bhaunathpur"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1B6B4A]/25 focus:border-[#1B6B4A]"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label htmlFor="homeLandmark" className="block text-xs font-semibold text-stone-800 mb-1.5">
+                      Nearby Landmark (Optional)
+                    </label>
+                    <input
+                      id="homeLandmark"
+                      type="text"
+                      maxLength={80}
+                      value={homeLandmark}
+                      onChange={(e) => setHomeLandmark(e.target.value)}
+                      placeholder="e.g. Near NH 33 Petrol Pump / Durga Mandir"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1B6B4A]/25 focus:border-[#1B6B4A]"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="homeCity" className="block text-xs font-semibold text-stone-800 mb-1.5">
+                      City / Village *
+                    </label>
+                    <input
+                      id="homeCity"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={60}
+                      value={homeCity}
+                      onChange={(e) => setHomeCity(e.target.value)}
+                      placeholder="e.g. Bhaunathpur"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1B6B4A]/25 focus:border-[#1B6B4A]"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="homePincode" className="block text-xs font-semibold text-stone-800 mb-1.5">
+                      PIN Code *
+                    </label>
+                    <input
+                      id="homePincode"
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      pattern="[1-9][0-9]{5}"
+                      maxLength={6}
+                      value={homePincode}
+                      onChange={(e) => setHomePincode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                      placeholder="e.g. 812004"
+                      className="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-white border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1B6B4A]/25 focus:border-[#1B6B4A]"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Optional Patient Report / Prescription Attachment */}

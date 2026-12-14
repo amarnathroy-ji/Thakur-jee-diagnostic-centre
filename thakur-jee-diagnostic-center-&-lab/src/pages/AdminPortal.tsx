@@ -6,6 +6,7 @@ import {
   ExternalLink,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Pencil,
   Plus,
   Save,
@@ -104,6 +105,7 @@ export default function AdminPortal({
   const [filterSearch, setFilterSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterDate, setFilterDate] = useState('');
+  const [filterCollectionType, setFilterCollectionType] = useState('');
 
   // TestCategory CRUD form state
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
@@ -228,6 +230,7 @@ export default function AdminPortal({
     return allAppointments.filter((a) => {
       if (filterStatus && a.status !== filterStatus) return false;
       if (filterDate && a.appointmentDate !== filterDate) return false;
+      if (filterCollectionType && a.collectionType !== filterCollectionType) return false;
       if (filterSearch.trim()) {
         const q = filterSearch.trim().toLowerCase();
         const match =
@@ -235,12 +238,13 @@ export default function AdminPortal({
           a.mobileNumber.toLowerCase().includes(q) ||
           a.email.toLowerCase().includes(q) ||
           a.bookingReference.toLowerCase().includes(q) ||
-          a.testCategoryName.toLowerCase().includes(q);
+          a.testCategoryName.toLowerCase().includes(q) ||
+          a.homeCollectionAddress.toLowerCase().includes(q);
         if (!match) return false;
       }
       return true;
     });
-  }, [allAppointments, filterStatus, filterDate, filterSearch]);
+  }, [allAppointments, filterStatus, filterDate, filterCollectionType, filterSearch]);
 
   const completeOwnerSetupIfNeeded = async (fbUser: User, profile: AdminUser) => {
     if (profile.role === 'OWNER') {
@@ -781,8 +785,19 @@ export default function AdminPortal({
                           <td className="py-3 px-4">
                             <div className="font-medium text-[#1C1917]">{a.patientName}</div>
                             <div className="text-xs text-stone-500 font-mono-tabular">{a.mobileNumber}</div>
+                            {a.collectionType === 'HOME_COLLECTION' && a.homeCollectionAddress && (
+                              <div className="mt-1 inline-flex items-start gap-1 text-xs text-[#1B6B4A] max-w-xs">
+                                <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                <span>{a.homeCollectionAddress}</span>
+                              </div>
+                            )}
                           </td>
-                          <td className="py-3 px-4 text-stone-700">{a.testCategoryName}</td>
+                          <td className="py-3 px-4 text-stone-700">
+                            <div>{a.testCategoryName}</div>
+                            <div className="text-xs text-stone-500">
+                              {a.collectionType === 'HOME_COLLECTION' ? 'Home Collection' : 'Center Visit'}
+                            </div>
+                          </td>
                           <td className="py-3 px-4 font-mono-tabular text-xs text-stone-700">
                             {a.appointmentDate} · {a.preferredTime}
                           </td>
@@ -1008,7 +1023,7 @@ export default function AdminPortal({
                   type="search"
                   value={filterSearch}
                   onChange={(e) => setFilterSearch(e.target.value)}
-                  placeholder="Search patient name, mobile, email, or reference..."
+                  placeholder="Search patient name, mobile, email, address, or reference..."
                   className="w-full pl-9 pr-3 py-2 text-sm border border-stone-300 rounded-md focus:outline-none focus:border-[#7A1C33]"
                 />
               </div>
@@ -1023,19 +1038,29 @@ export default function AdminPortal({
                 <option value="COMPLETED">Completed</option>
                 <option value="CANCELLED">Cancelled</option>
               </select>
+              <select
+                value={filterCollectionType}
+                onChange={(e) => setFilterCollectionType(e.target.value)}
+                className="px-3 py-2 text-sm bg-white border border-stone-300 rounded-md focus:outline-none focus:border-[#7A1C33]"
+              >
+                <option value="">All Collection Modes</option>
+                <option value="HOME_COLLECTION">Home Collection</option>
+                <option value="CENTER_VISIT">Center Visit</option>
+              </select>
               <input
                 type="date"
                 value={filterDate}
                 onChange={(e) => setFilterDate(e.target.value)}
                 className="px-3 py-2 text-sm font-mono-tabular border border-stone-300 rounded-md focus:outline-none focus:border-[#7A1C33]"
               />
-              {(filterSearch || filterStatus || filterDate) && (
+              {(filterSearch || filterStatus || filterDate || filterCollectionType) && (
                 <button
                   type="button"
                   onClick={() => {
                     setFilterSearch('');
                     setFilterStatus('');
                     setFilterDate('');
+                    setFilterCollectionType('');
                   }}
                   className="px-3 py-2 text-xs font-semibold text-stone-600 hover:text-[#7A1C33] cursor-pointer"
                 >
@@ -1078,6 +1103,15 @@ export default function AdminPortal({
                               {a.mobileNumber}
                               {a.email ? ` · ${a.email}` : ''}
                             </div>
+                            {a.collectionType === 'HOME_COLLECTION' && a.homeCollectionAddress && (
+                              <div className="mt-1.5 p-2 rounded bg-[#1B6B4A]/[0.06] border border-[#1B6B4A]/20 text-xs text-[#1C1917] max-w-xs">
+                                <div className="font-semibold text-[#1B6B4A] inline-flex items-center gap-1 mb-0.5">
+                                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Home Collection Address</span>
+                                </div>
+                                <p className="text-stone-700 leading-snug">{a.homeCollectionAddress}</p>
+                              </div>
+                            )}
                             {a.message && <p className="text-xs text-stone-500 mt-1 max-w-xs">{a.message}</p>}
                             {a.hasReport && (
                               <button
@@ -1090,7 +1124,12 @@ export default function AdminPortal({
                               </button>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-stone-700">{a.testCategoryName}</td>
+                          <td className="py-3.5 px-4 text-stone-700">
+                            <div>{a.testCategoryName}</div>
+                            <div className="text-xs text-stone-500 mt-0.5">
+                              {a.collectionType === 'HOME_COLLECTION' ? 'Home Collection' : 'Center Visit'}
+                            </div>
+                          </td>
                           <td className="py-3.5 px-4 font-mono-tabular text-xs text-stone-700 whitespace-nowrap">
                             <div>{a.appointmentDate}</div>
                             <div className="text-stone-500">{a.preferredTime}</div>

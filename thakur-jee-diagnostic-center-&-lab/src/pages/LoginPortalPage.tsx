@@ -5,6 +5,7 @@ import {
   FileText,
   LogOut,
   MailCheck,
+  MapPin,
   RefreshCw,
 } from 'lucide-react';
 import {
@@ -352,7 +353,26 @@ export default function LoginPortalPage({
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="font-medium text-[#1C1917]">{a.testCategoryName}</div>
-                            <div className="text-xs text-stone-500">{a.department}</div>
+                            <div className="text-xs text-stone-500">
+                              {a.department} ·{' '}
+                              <span
+                                className={
+                                  a.collectionType === 'HOME_COLLECTION'
+                                    ? 'text-[#1B6B4A] font-medium'
+                                    : 'text-stone-500'
+                                }
+                              >
+                                {a.collectionType === 'HOME_COLLECTION'
+                                  ? 'Home Collection'
+                                  : 'Center Visit'}
+                              </span>
+                            </div>
+                            {a.collectionType === 'HOME_COLLECTION' && a.homeCollectionAddress && (
+                              <div className="mt-1 inline-flex items-start gap-1 text-xs text-stone-600 max-w-xs">
+                                <MapPin className="w-3.5 h-3.5 text-[#1B6B4A] shrink-0 mt-0.5" />
+                                <span>{a.homeCollectionAddress}</span>
+                              </div>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 font-mono-tabular text-xs text-stone-700 whitespace-nowrap">
                             <div>{a.appointmentDate}</div>

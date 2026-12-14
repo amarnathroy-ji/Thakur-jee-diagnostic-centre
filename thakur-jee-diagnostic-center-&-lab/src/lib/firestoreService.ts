@@ -24,6 +24,7 @@ import type {
   Appointment,
   AppointmentStatus,
   BusinessSettings,
+  CollectionType,
   DashboardSummary,
   TestCategory,
 } from '../types';
@@ -289,6 +290,8 @@ export interface CreateAppointmentInput {
   category: TestCategory;
   appointmentDate: string;
   preferredTime: string;
+  collectionType: CollectionType;
+  homeCollectionAddress: string;
   message: string;
   reportAttachment?: {
     fileName: string;
@@ -303,6 +306,12 @@ export async function createPublicAppointment(input: CreateAppointmentInput): Pr
   const email = input.email.trim().slice(0, 160);
   const appointmentDate = input.appointmentDate.trim();
   const preferredTime = input.preferredTime.trim().slice(0, 40);
+  const collectionType: CollectionType =
+    input.collectionType === 'HOME_COLLECTION' ? 'HOME_COLLECTION' : 'CENTER_VISIT';
+  const homeCollectionAddress =
+    collectionType === 'HOME_COLLECTION'
+      ? input.homeCollectionAddress.trim().slice(0, 350)
+      : '';
   const message = input.message.trim().slice(0, 600);
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -320,6 +329,9 @@ export async function createPublicAppointment(input: CreateAppointmentInput): Pr
   }
   if (preferredTime.length < 3 || preferredTime.length > 40) {
     throw new Error('Please select a preferred time slot.');
+  }
+  if (collectionType === 'HOME_COLLECTION' && homeCollectionAddress.length < 10) {
+    throw new Error('Please enter a complete home collection address (at least 10 characters).');
   }
   if (!input.category?.id) {
     throw new Error('Please select an active test category.');
@@ -377,6 +389,8 @@ export async function createPublicAppointment(input: CreateAppointmentInput): Pr
     department: input.category.department.slice(0, 80),
     appointmentDate,
     preferredTime,
+    collectionType,
+    homeCollectionAddress,
     message,
     hasReport,
     reportKey,
@@ -404,6 +418,8 @@ export async function createPublicAppointment(input: CreateAppointmentInput): Pr
       department: input.category.department,
       appointmentDate,
       preferredTime,
+      collectionType,
+      homeCollectionAddress,
       message,
       hasReport,
       reportKey,
@@ -684,6 +700,8 @@ function mapAppointmentDoc(docSnap: { id: string; data: () => Record<string, unk
     department: String(d.department ?? ''),
     appointmentDate: String(d.appointmentDate ?? ''),
     preferredTime: String(d.preferredTime ?? ''),
+    collectionType: d.collectionType === 'HOME_COLLECTION' ? 'HOME_COLLECTION' : 'CENTER_VISIT',
+    homeCollectionAddress: String(d.homeCollectionAddress ?? ''),
     message: String(d.message ?? ''),
     hasReport: Boolean(d.hasReport),
     reportKey: String(d.reportKey ?? ''),
@@ -738,7 +756,8 @@ export async function fetchAppointmentsAdmin(filters: {
           r.mobileNumber.toLowerCase().includes(q) ||
           r.email.toLowerCase().includes(q) ||
           r.bookingReference.toLowerCase().includes(q) ||
-          r.testCategoryName.toLowerCase().includes(q)
+          r.testCategoryName.toLowerCase().includes(q) ||
+          r.homeCollectionAddress.toLowerCase().includes(q)
       );
     }
     return rows;

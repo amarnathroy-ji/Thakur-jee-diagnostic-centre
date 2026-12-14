@@ -1,5 +1,6 @@
 export type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
 export type AdminRole = 'OWNER' | 'ADMIN';
+export type CollectionType = 'CENTER_VISIT' | 'HOME_COLLECTION';
 
 export interface TestCategory {
   id: string;
@@ -27,6 +28,8 @@ export interface Appointment {
   department: string;
   appointmentDate: string;
   preferredTime: string;
+  collectionType: CollectionType;
+  homeCollectionAddress: string;
   message: string;
   hasReport: boolean;
   reportKey: string;
