@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Manage Appointments')}"></head>
+<body>
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:28px;">
+                <img th:src="@{/images/logo.png}" alt="THAKUR JEE Logo" style="height:36px;width:auto;border-radius:6px;object-fit:contain;background:#fff;padding:3px 6px;" />
+                <strong style="font-family:var(--font-display);font-size:0.95rem;">THAKUR JEE Admin</strong>
+            </div>
+            <nav class="admin-nav">
+                <a th:href="@{/admin/dashboard}">Dashboard</a>
+                <a th:href="@{/admin/appointments}" class="active">Appointments</a>
+                <a th:href="@{/admin/settings}">Settings &amp; Staff</a>
+                <a th:href="@{/}">View Public Site</a>
+            </nav>
+        </div>
+        <form th:action="@{/admin/logout}" method="post">
+            <button type="submit" class="btn btn-outline" style="width:100%;background:transparent;color:#FFF;border-color:rgba(255,255,255,0.25);">Sign Out</button>
+        </form>
+    </aside>
+
+    <main class="admin-main">
+        <p class="meta-line" style="margin-bottom:4px;">Admin Portal / Appointments</p>
+        <h1 style="font-size:1.75rem;margin-bottom:20px;">Appointment Management</h1>
+
+        <form id="appointmentFilterForm" class="surface-card" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
+            <input id="filterSearch" type="search" placeholder="Search patient, mobile, email, or reference..." style="flex:1;min-width:220px;padding:10px 12px;border:1px solid #D6D3D1;border-radius:6px;" />
+            <select id="filterStatus" style="padding:10px 12px;border:1px solid #D6D3D1;border-radius:6px;">
+                <option value="">All Statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="CONFIRMED">Confirmed</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="CANCELLED">Cancelled</option>
+            </select>
+            <input id="filterDate" type="date" style="padding:10px 12px;border:1px solid #D6D3D1;border-radius:6px;" />
+            <button type="submit" class="btn btn-primary">Filter</button>
+        </form>
+
+        <table class="data-table">
+            <thead>
+            <tr>
+                <th>Reference</th>
+                <th>Patient &amp; Contact</th>
+                <th>Test Category</th>
+                <th>Date &amp; Slot</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody id="appointmentsTableBody"></tbody>
+        </table>
+    </main>
+</div>
+<script th:src="@{/js/admin.js}" defer></script>
+</body>
+</html>

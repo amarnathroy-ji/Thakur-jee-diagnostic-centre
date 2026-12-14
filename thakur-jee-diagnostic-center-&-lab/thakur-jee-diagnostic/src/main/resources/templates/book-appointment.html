@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Book Appointment')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('book')}"></header>
+
+<main class="section">
+    <div class="container" style="max-width:860px;">
+        <p class="kicker">Appointment Scheduling</p>
+        <h1 style="font-size:clamp(2rem,3.5vw,2.8rem);">Book a Diagnostic Appointment</h1>
+        <p style="color:var(--text-secondary);margin:10px 0 28px;">
+            Submit your preferred date, time slot, and test category. You may also attach your previous lab report or doctor's prescription for our clinical team.
+        </p>
+
+        <div id="bookingFeedback" role="alert"></div>
+
+        <div id="bookingConfirmation" class="surface-card" style="display:none;border-color:#A7F3D0;">
+            <p class="kicker">Appointment Request Received</p>
+            <h2 style="font-size:1.6rem;">Your appointment request has been recorded.</h2>
+            <p style="color:var(--text-secondary);">Please keep your booking reference handy when visiting the center or speaking with our reception desk.</p>
+            <dl style="display:grid;grid-template-columns:160px 1fr;gap:10px 16px;margin:20px 0;font-size:0.95rem;">
+                <dt style="color:var(--text-muted);">Reference ID</dt>
+                <dd id="confRef" class="tabular" style="margin:0;font-weight:700;color:var(--burgundy);"></dd>
+                <dt style="color:var(--text-muted);">Patient Name</dt>
+                <dd id="confPatient" style="margin:0;"></dd>
+                <dt style="color:var(--text-muted);">Test Category</dt>
+                <dd id="confCategory" style="margin:0;"></dd>
+                <dt style="color:var(--text-muted);">Requested Slot</dt>
+                <dd id="confSchedule" class="tabular" style="margin:0;"></dd>
+                <dt id="confReportLabel" style="color:var(--text-muted);display:none;">Attached Report</dt>
+                <dd id="confReport" style="margin:0;color:var(--green);font-weight:600;display:none;"></dd>
+            </dl>
+            <a th:href="@{/book-appointment}" class="btn btn-primary">Book Another Appointment</a>
+        </div>
+
+        <form id="appointmentForm" class="surface-card" enctype="multipart/form-data">
+            <div class="form-grid">
+                <div class="form-field">
+                    <label for="patientName">Patient Full Name *</label>
+                    <input id="patientName" name="patientName" type="text" required minlength="2" maxlength="120" placeholder="Enter patient's full name" />
+                </div>
+
+                <div class="form-field">
+                    <label for="mobileNumber">Mobile Number *</label>
+                    <input id="mobileNumber" name="mobileNumber" type="tel" required pattern="^(\+91[-\s]?)?[6-9]\d{9}$" placeholder="10-digit mobile number" />
+                </div>
+
+                <div class="form-field">
+                    <label for="email">Email Address (Optional)</label>
+                    <input id="email" name="email" type="email" maxlength="160" placeholder="patient@example.com" />
+                </div>
+
+                <div class="form-field">
+                    <label for="testCategoryId">Test Category *</label>
+                    <select id="testCategoryId" name="testCategoryId" required>
+                        <option value="">Select a test category</option>
+                        <option th:each="cat : ${categories}" th:value="${cat.id}" th:text="${cat.name + ' (' + cat.department + ')'}"></option>
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="appointmentDate">Appointment Date *</label>
+                    <input id="appointmentDate" name="appointmentDate" type="date" required />
+                </div>
+
+                <div class="form-field">
+                    <label for="preferredTime">Preferred Time Slot *</label>
+                    <select id="preferredTime" name="preferredTime" required>
+                        <option value="">Select a time slot</option>
+                        <option value="07:00 AM – 08:30 AM">07:00 AM – 08:30 AM (Fasting Recommended)</option>
+                        <option value="08:30 AM – 10:00 AM">08:30 AM – 10:00 AM</option>
+                        <option value="10:00 AM – 12:00 PM">10:00 AM – 12:00 PM</option>
+                        <option value="12:00 PM – 02:00 PM">12:00 PM – 02:00 PM</option>
+                        <option value="04:00 PM – 06:00 PM">04:00 PM – 06:00 PM</option>
+                        <option value="06:00 PM – 07:30 PM">06:00 PM – 07:30 PM</option>
+                    </select>
+                </div>
+
+                <div class="form-field full">
+                    <label for="reportFile">Attach Previous Report or Prescription (Optional · PDF, JPG, PNG · Max 5 MB)</label>
+                    <input id="reportFile" name="reportFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" />
+                    <span id="reportFileMeta" style="font-size:0.82rem;color:var(--green);"></span>
+                </div>
+
+                <div class="form-field full">
+                    <label for="message">Message / Physician Note (Optional)</label>
+                    <textarea id="message" name="message" rows="3" maxlength="600" placeholder="Mention fasting status, home sample collection preference, or doctor's prescribed tests"></textarea>
+                </div>
+            </div>
+
+            <div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                <span style="font-size:0.85rem;color:var(--text-muted);">No online payment required. Attached reports are shared only with authorized lab staff.</span>
+                <button id="bookingSubmitBtn" type="submit" class="btn btn-primary">Confirm Appointment Request</button>
+            </div>
+        </form>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer(${settings})}"></footer>
+</body>
+</html>

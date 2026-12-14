@@ -1,0 +1,6 @@
+{
+  "name": "THAKUR JEE Diagnostic Center & Lab",
+  "description": "Full-stack diagnostic center website and secure admin portal for THAKUR JEE Diagnostic Center & Lab in Bhaunathpur, Bihar, with complete Java Spring Boot + MySQL source code.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

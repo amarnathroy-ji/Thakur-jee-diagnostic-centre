@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Admin Dashboard')}"></head>
+<body>
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:28px;">
+                <img th:src="@{/images/logo.png}" alt="THAKUR JEE Logo" style="height:36px;width:auto;border-radius:6px;object-fit:contain;background:#fff;padding:3px 6px;" />
+                <strong style="font-family:var(--font-display);font-size:0.95rem;">THAKUR JEE Admin</strong>
+            </div>
+            <nav class="admin-nav">
+                <a th:href="@{/admin/dashboard}" class="active">Dashboard</a>
+                <a th:href="@{/admin/appointments}">Appointments</a>
+                <a th:href="@{/admin/settings}">Settings &amp; Staff</a>
+                <a th:href="@{/}">View Public Site</a>
+            </nav>
+        </div>
+        <form th:action="@{/admin/logout}" method="post">
+            <div style="font-size:0.82rem;color:#A8A29E;margin-bottom:10px;">
+                Signed in as <strong style="color:#FFF;" th:text="${currentUsername}">admin</strong>
+            </div>
+            <button type="submit" class="btn btn-outline" style="width:100%;background:transparent;color:#FFF;border-color:rgba(255,255,255,0.25);">Sign Out</button>
+        </form>
+    </aside>
+
+    <main class="admin-main">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+            <div>
+                <p class="meta-line" style="margin-bottom:4px;">Admin Portal / Dashboard</p>
+                <h1 style="font-size:1.75rem;margin:0;">Operations Overview</h1>
+            </div>
+            <a th:href="@{/admin/appointments}" class="btn btn-primary">Manage Appointments</a>
+        </div>
+
+        <section id="dashboardKpis" class="grid-3" style="margin-bottom:32px;">
+            <div class="surface-card"><span class="meta-line">Total Bookings</span><strong id="kpiTotal" class="tabular" style="display:block;font-size:1.8rem;color:var(--burgundy);">0</strong></div>
+            <div class="surface-card"><span class="meta-line">Pending Review</span><strong id="kpiPending" class="tabular" style="display:block;font-size:1.8rem;color:var(--orange);">0</strong></div>
+            <div class="surface-card"><span class="meta-line">Confirmed</span><strong id="kpiConfirmed" class="tabular" style="display:block;font-size:1.8rem;color:var(--green);">0</strong></div>
+            <div class="surface-card"><span class="meta-line">Completed</span><strong id="kpiCompleted" class="tabular" style="display:block;font-size:1.8rem;">0</strong></div>
+            <div class="surface-card"><span class="meta-line">Scheduled Today</span><strong id="kpiToday" class="tabular" style="display:block;font-size:1.8rem;">0</strong></div>
+            <div class="surface-card"><span class="meta-line">Active Test Categories</span><strong id="kpiCategories" class="tabular" style="display:block;font-size:1.8rem;">0</strong></div>
+        </section>
+
+        <section style="margin-bottom:36px;">
+            <h2 style="font-size:1.25rem;margin-bottom:14px;">Recent Appointment Requests</h2>
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Patient</th>
+                    <th>Test Category</th>
+                    <th>Schedule</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody id="recentAppointmentsBody"></tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2 style="font-size:1.25rem;margin-bottom:14px;">Manage Test Categories (Add, Edit &amp; Delete)</h2>
+            <div id="categoryFeedback"></div>
+            <form id="categoryForm" class="surface-card" style="margin-bottom:20px;">
+                <div class="form-grid">
+                    <div class="form-field"><label for="catName">Category Name *</label><input id="catName" required maxlength="120" /></div>
+                    <div class="form-field"><label for="catDept">Department *</label><input id="catDept" required maxlength="80" placeholder="e.g., Pathology, Biochemistry" /></div>
+                    <div class="form-field"><label for="catSample">Sample Type *</label><input id="catSample" required maxlength="80" placeholder="e.g., EDTA Blood, Serum" /></div>
+                    <div class="form-field"><label for="catTurnaround">Report Turnaround *</label><input id="catTurnaround" required maxlength="80" placeholder="e.g., Same Day (6 hrs)" /></div>
+                    <div class="form-field"><label for="catPrep">Preparation Note</label><input id="catPrep" maxlength="300" placeholder="Optional fasting or preparation note" /></div>
+                    <div class="form-field"><label for="catOrder">Display Order</label><input id="catOrder" type="number" min="0" value="0" /></div>
+                    <div class="form-field full"><label for="catDesc">Description *</label><textarea id="catDesc" rows="2" required maxlength="500"></textarea></div>
+                    <div class="form-field full" style="flex-direction:row;align-items:center;gap:10px;">
+                        <input id="catActive" type="checkbox" checked />
+                        <label for="catActive" style="margin:0;">Active and visible for public appointment booking</label>
+                    </div>
+                </div>
+                <div style="margin-top:16px;">
+                    <button id="catSubmitBtn" type="submit" class="btn btn-primary">Add Test Category</button>
+                </div>
+            </form>
+
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Category Name</th>
+                    <th>Department</th>
+                    <th>Sample Type</th>
+                    <th>Turnaround</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="categoriesTableBody"></tbody>
+            </table>
+        </section>
+    </main>
+</div>
+<script th:src="@{/js/admin.js}" defer></script>
+</body>
+</html>

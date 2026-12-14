@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Settings & Working Hours')}"></head>
+<body>
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:28px;">
+                <img th:src="@{/images/logo.png}" alt="THAKUR JEE Logo" style="height:36px;width:auto;border-radius:6px;object-fit:contain;background:#fff;padding:3px 6px;" />
+                <strong style="font-family:var(--font-display);font-size:0.95rem;">THAKUR JEE Admin</strong>
+            </div>
+            <nav class="admin-nav">
+                <a th:href="@{/admin/dashboard}">Dashboard</a>
+                <a th:href="@{/admin/appointments}">Appointments</a>
+                <a th:href="@{/admin/settings}" class="active">Settings &amp; Staff</a>
+                <a th:href="@{/}">View Public Site</a>
+            </nav>
+        </div>
+        <form th:action="@{/admin/logout}" method="post">
+            <button type="submit" class="btn btn-outline" style="width:100%;background:transparent;color:#FFF;border-color:rgba(255,255,255,0.25);">Sign Out</button>
+        </form>
+    </aside>
+
+    <main class="admin-main">
+        <p class="meta-line" style="margin-bottom:4px;">Admin Portal / Settings</p>
+        <h1 style="font-size:1.75rem;margin-bottom:24px;">Working Hours, Center Profile &amp; Admin Accounts</h1>
+
+        <section style="margin-bottom:36px;">
+            <h2 style="font-size:1.25rem;margin-bottom:14px;">Working Hours &amp; Contact Information</h2>
+            <div id="settingsMessage"></div>
+            <form id="businessSettingsForm" class="surface-card">
+                <div class="form-grid">
+                    <div class="form-field"><label for="businessName">Center Name</label><input id="businessName" required /></div>
+                    <div class="form-field"><label for="email">Contact Email</label><input id="email" type="email" required /></div>
+                    <div class="form-field full"><label for="address">Clinic Address</label><input id="address" required /></div>
+                    <div class="form-field"><label for="phonePrimary">Primary Phone</label><input id="phonePrimary" required /></div>
+                    <div class="form-field"><label for="phoneSecondary">Secondary Phone</label><input id="phoneSecondary" /></div>
+                    <div class="form-field"><label for="weekdayHours">Weekday Hours</label><input id="weekdayHours" required /></div>
+                    <div class="form-field"><label for="saturdayHours">Saturday Hours</label><input id="saturdayHours" required /></div>
+                    <div class="form-field"><label for="sundayHours">Sunday Hours</label><input id="sundayHours" required /></div>
+                    <div class="form-field"><label for="homeCollectionHours">Home Collection Hours</label><input id="homeCollectionHours" required /></div>
+                    <div class="form-field full"><label for="emergencyNotice">Patient Notice</label><input id="emergencyNotice" /></div>
+                </div>
+                <div style="margin-top:18px;">
+                    <button type="submit" class="btn btn-primary">Save Settings</button>
+                </div>
+            </form>
+        </section>
+
+        <section th:if="${isOwner}">
+            <h2 style="font-size:1.25rem;margin-bottom:14px;">Owner-Controlled Staff Admin Accounts</h2>
+            <div id="adminCreateFeedback"></div>
+            <form id="createAdminForm" class="surface-card" style="margin-bottom:20px;">
+                <div class="form-grid">
+                    <div class="form-field"><label for="newAdminUsername">Username *</label><input id="newAdminUsername" required minlength="3" /></div>
+                    <div class="form-field"><label for="newAdminFullName">Full Name *</label><input id="newAdminFullName" required /></div>
+                    <div class="form-field"><label for="newAdminEmail">Email *</label><input id="newAdminEmail" type="email" required /></div>
+                    <div class="form-field"><label for="newAdminPassword">Temporary Password (min 10 chars) *</label><input id="newAdminPassword" type="password" required minlength="10" /></div>
+                </div>
+                <div style="margin-top:16px;">
+                    <button type="submit" class="btn btn-green">Create Staff Admin</button>
+                </div>
+            </form>
+
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>Full Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody id="adminsTableBody"></tbody>
+            </table>
+        </section>
+    </main>
+</div>
+<script th:src="@{/js/admin.js}" defer></script>
+</body>
+</html>

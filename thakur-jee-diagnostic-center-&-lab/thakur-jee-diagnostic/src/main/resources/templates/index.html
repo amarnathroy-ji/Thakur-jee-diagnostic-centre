@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Home')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('home')}"></header>
+
+<main>
+    <section class="container">
+        <div class="hero-grid">
+            <div style="display:flex;flex-direction:column;justify-content:center;">
+                <p class="kicker">Clinical Pathology · Biochemistry · Diagnostic Imaging · Bhaunathpur, Bihar</p>
+                <h1 class="hero-title">Accurate diagnostics built on clinical precision and patient care.</h1>
+                <p class="hero-lead">
+                    THAKUR JEE Diagnostic Center &amp; Lab delivers standardized blood testing, biochemistry panels,
+                    microbiology, ECG, and ultrasound services along NH 33 in Bhaunathpur with same-day verified reporting.
+                </p>
+                <div style="display:flex;gap:14px;flex-wrap:wrap;">
+                    <a th:href="@{/book-appointment}" class="btn btn-primary">Schedule an Appointment</a>
+                    <a th:href="@{/test-categories}" class="btn btn-outline">Explore Test Categories</a>
+                </div>
+            </div>
+            <div class="hero-media">
+                <img th:src="@{/images/hero-lab.jpg}" alt="THAKUR JEE Diagnostic Center automated pathology laboratory and reception" />
+            </div>
+        </div>
+
+        <div class="facts-strip">
+            <div class="fact-item">
+                <strong>Same-Day Reporting</strong>
+                <span>Verified reports for routine blood &amp; biochemistry panels</span>
+            </div>
+            <div class="fact-item">
+                <strong>Automated Analyzers</strong>
+                <span>Calibrated clinical instruments with daily quality controls</span>
+            </div>
+            <div class="fact-item">
+                <strong>Home Sample Collection</strong>
+                <span th:text="${settings.homeCollectionHours}">Daily 6:30 AM – 11:30 AM</span>
+            </div>
+            <div class="fact-item">
+                <strong>NH 33, Bhaunathpur</strong>
+                <span>Accessible ground-floor facility with sterile collection lounge</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="section section-alt">
+        <div class="container">
+            <p class="kicker">Diagnostic Departments</p>
+            <h2 style="font-size:2rem;margin-bottom:28px;">Comprehensive testing under one roof</h2>
+            <div class="grid-3">
+                <article class="surface-card" th:each="cat, stat : ${categories}" th:if="${stat.index < 6}">
+                    <p class="meta-line">
+                        <span th:text="${cat.department}">Pathology</span>
+                        <span> · </span>
+                        <span th:text="${cat.reportTurnaround}">Same Day</span>
+                    </p>
+                    <h3 style="font-size:1.15rem;" th:text="${cat.name}">Category Name</h3>
+                    <p style="color:var(--text-secondary);font-size:0.93rem;margin:0 0 18px;" th:text="${cat.description}"></p>
+                    <a th:href="@{/book-appointment(categoryId=${cat.id})}" style="color:var(--burgundy);font-weight:600;font-size:0.9rem;">
+                        Book this category &rarr;
+                    </a>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container grid-2" style="align-items:center;">
+            <div>
+                <p class="kicker">Patient-First Process</p>
+                <h2 style="font-size:2rem;">From sample collection to verified report in three clear steps</h2>
+                <ol style="padding-left:20px;color:var(--text-secondary);display:grid;gap:14px;">
+                    <li><strong style="color:var(--text-primary);">Book Online or Walk In:</strong> Choose your test category, preferred date, and time slot without waiting in long queues.</li>
+                    <li><strong style="color:var(--text-primary);">Hygienic Collection:</strong> Single-use sterile vacutainers handled by trained phlebotomists at our center or your home.</li>
+                    <li><strong style="color:var(--text-primary);">Pathologist-Verified Results:</strong> Barcoded tracking and multi-point quality verification before report release.</li>
+                </ol>
+                <div style="margin-top:24px;">
+                    <a th:href="@{/book-appointment}" class="btn btn-green">Book Appointment Now</a>
+                </div>
+            </div>
+            <div class="hero-media">
+                <img th:src="@{/images/pathology.jpg}" alt="Laboratory technologist verifying clinical samples" />
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer(${settings})}"></footer>
+</body>
+</html>

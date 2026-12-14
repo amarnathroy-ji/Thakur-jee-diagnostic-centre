@@ -1,0 +1,347 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 5
+        && request.auth.token.email.size() <= 160;
+    }
+
+    function adminDocId(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isBootstrappedOwner() {
+      return isVerified() && request.auth.token.email.lower() == 'amarnathkumarbgp1818@gmail.com';
+    }
+
+    function isStaffAdmin() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/admins/$(adminDocId(request.auth.token.email)))
+        && get(/databases/$(database)/documents/admins/$(adminDocId(request.auth.token.email))).data.active == true
+        && get(/databases/$(database)/documents/admins/$(adminDocId(request.auth.token.email))).data.email == request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || isStaffAdmin();
+    }
+
+    function isOwner() {
+      return isBootstrappedOwner()
+        || (isStaffAdmin()
+          && get(/databases/$(database)/documents/admins/$(adminDocId(request.auth.token.email))).data.role == 'OWNER');
+    }
+
+    function isValidEmail(val) {
+      return val is string
+        && val.size() >= 5
+        && val.size() <= 160
+        && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isOptionalEmail(val) {
+      return val is string && (val == '' || isValidEmail(val));
+    }
+
+    function isDefaultCategoryId(catId) {
+      return catId in [
+        'cat_cbc',
+        'cat_biochemistry',
+        'cat_thyroid',
+        'cat_diabetes',
+        'cat_microbiology',
+        'cat_cardiac_ecg',
+        'cat_ultrasound',
+        'cat_preventive'
+      ];
+    }
+
+    function categoryMatchesActiveDoc(data) {
+      let catPath = /databases/$(database)/documents/test_categories/$(data.testCategoryId);
+      return (exists(catPath)
+          && get(catPath).data.active == true
+          && data.testCategoryName == get(catPath).data.name
+          && data.department == get(catPath).data.department)
+        || (!exists(catPath) && isDefaultCategoryId(data.testCategoryId));
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap Helpers)
+    // =========================================================================
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'fullName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'fullName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && isValidEmail(data.email)
+        && data.email == data.email.lower()
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.role in ['OWNER', 'ADMIN']
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTestCategory(data) {
+      return data.keys().hasAll([
+          'name', 'department', 'description', 'sampleType', 'reportTurnaround',
+          'preparationNote', 'active', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'department', 'description', 'sampleType', 'reportTurnaround',
+          'preparationNote', 'active', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 80
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 500
+        && data.sampleType is string && data.sampleType.size() >= 2 && data.sampleType.size() <= 80
+        && data.reportTurnaround is string && data.reportTurnaround.size() >= 2 && data.reportTurnaround.size() <= 80
+        && data.preparationNote is string && data.preparationNote.size() <= 300
+        && data.active is bool
+        && data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'bookingReference', 'patientUid', 'patientName', 'mobileNumber', 'email',
+          'testCategoryId', 'testCategoryName', 'department',
+          'appointmentDate', 'preferredTime', 'message',
+          'hasReport', 'reportKey', 'reportOriginalName', 'reportContentType', 'reportSizeBytes',
+          'status', 'adminNotes', 'updatedByEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookingReference', 'patientUid', 'patientName', 'mobileNumber', 'email',
+          'testCategoryId', 'testCategoryName', 'department',
+          'appointmentDate', 'preferredTime', 'message',
+          'hasReport', 'reportKey', 'reportOriginalName', 'reportContentType', 'reportSizeBytes',
+          'status', 'adminNotes', 'updatedByEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.bookingReference is string
+        && data.bookingReference.size() >= 16 && data.bookingReference.size() <= 20
+        && data.bookingReference.matches('^TJ-[0-9]{8}-[A-Z0-9]{4}$')
+        && data.patientUid is string && data.patientUid.size() <= 128
+        && data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 120
+        && data.mobileNumber is string && data.mobileNumber.size() >= 10 && data.mobileNumber.size() <= 15
+        && data.mobileNumber.matches('^(\\+91[-\\s]?)?[6-9][0-9]{9}$')
+        && isOptionalEmail(data.email)
+        && isValidId(data.testCategoryId)
+        && data.testCategoryName is string && data.testCategoryName.size() >= 2 && data.testCategoryName.size() <= 120
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 80
+        && data.appointmentDate is string && data.appointmentDate.size() == 10
+        && data.appointmentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.preferredTime is string && data.preferredTime.size() >= 3 && data.preferredTime.size() <= 40
+        && data.message is string && data.message.size() <= 600
+        && data.hasReport is bool
+        && data.reportKey is string && data.reportKey.size() <= 64
+        && data.reportKey.matches('^(|rep_[a-f0-9]{32})$')
+        && data.reportOriginalName is string && data.reportOriginalName.size() <= 180
+        && data.reportContentType in ['', 'application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+        && data.reportSizeBytes is int && data.reportSizeBytes >= 0 && data.reportSizeBytes <= 5242880
+        && (data.hasReport == false
+          ? (data.reportKey == '' && data.reportOriginalName == '' && data.reportContentType == '' && data.reportSizeBytes == 0)
+          : (data.reportKey != '' && data.reportOriginalName != '' && data.reportContentType != '' && data.reportSizeBytes > 0))
+        && data.status in ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED']
+        && data.adminNotes is string && data.adminNotes.size() <= 500
+        && isOptionalEmail(data.updatedByEmail)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBusinessSettings(data) {
+      return data.keys().hasAll([
+          'businessName', 'address', 'phonePrimary', 'phoneSecondary', 'email',
+          'weekdayHours', 'saturdayHours', 'sundayHours', 'homeCollectionHours',
+          'emergencyNotice', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'businessName', 'address', 'phonePrimary', 'phoneSecondary', 'email',
+          'weekdayHours', 'saturdayHours', 'sundayHours', 'homeCollectionHours',
+          'emergencyNotice', 'updatedAt'
+        ])
+        && data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 160
+        && data.address is string && data.address.size() >= 5 && data.address.size() <= 300
+        && data.phonePrimary is string && data.phonePrimary.size() >= 6 && data.phonePrimary.size() <= 30
+        && data.phoneSecondary is string && data.phoneSecondary.size() <= 30
+        && isValidEmail(data.email)
+        && data.weekdayHours is string && data.weekdayHours.size() >= 2 && data.weekdayHours.size() <= 120
+        && data.saturdayHours is string && data.saturdayHours.size() >= 2 && data.saturdayHours.size() <= 120
+        && data.sundayHours is string && data.sundayHours.size() >= 2 && data.sundayHours.size() <= 120
+        && data.homeCollectionHours is string && data.homeCollectionHours.size() >= 2 && data.homeCollectionHours.size() <= 120
+        && data.emergencyNotice is string && data.emergencyNotice.size() <= 300
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. Owner-Controlled Admin Accounts
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId)
+        && isVerified()
+        && (adminId == adminDocId(request.auth.token.email) || isOwner());
+
+      allow list: if isOwner();
+
+      allow create: if isValidId(adminId)
+        && isVerified()
+        && isValidAdmin(incoming())
+        && adminId == adminDocId(incoming().email)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwner()
+        && (incoming().role == 'ADMIN'
+          || (incoming().role == 'OWNER' && incoming().email == request.auth.token.email.lower()));
+
+      allow update: if isValidId(adminId)
+        && isVerified()
+        && isValidAdmin(incoming())
+        && existing().role != 'OWNER'
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'active', 'updatedAt'])
+        && isOwner();
+
+      allow delete: if false;
+    }
+
+    // 2. Diagnostic Test Categories (Public active directory; Admin full CRUD)
+    match /test_categories/{categoryId} {
+      allow get: if isValidId(categoryId)
+        && (existing().active == true || isAdmin());
+
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isValidId(categoryId)
+        && isVerified()
+        && isValidTestCategory(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(categoryId)
+        && isVerified()
+        && isValidTestCategory(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'department', 'description', 'sampleType', 'reportTurnaround',
+          'preparationNote', 'active', 'displayOrder', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isValidId(categoryId)
+        && isVerified()
+        && isAdmin();
+    }
+
+    // 3. Appointments (Verified signed-in creation only; PII isolated strictly to owner or verified admins)
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId)
+        && (isAdmin()
+          || (isVerified() && ('patientUid' in existing()) && existing().patientUid != '' && existing().patientUid == request.auth.uid));
+
+      allow list: if isAdmin()
+        || (isVerified() && ('patientUid' in existing()) && existing().patientUid != '' && existing().patientUid == request.auth.uid);
+
+      allow create: if isValidId(appointmentId)
+        && isVerified()
+        && isValidAppointment(incoming())
+        && incoming().patientUid == request.auth.uid
+        && incoming().status == 'PENDING'
+        && incoming().adminNotes == ''
+        && incoming().updatedByEmail == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && categoryMatchesActiveDoc(incoming());
+
+      allow update: if isValidId(appointmentId)
+        && isVerified()
+        && isValidAppointment(incoming())
+        && incoming().bookingReference == existing().bookingReference
+        && (!('patientUid' in existing())
+          ? incoming().patientUid == ''
+          : incoming().patientUid == existing().patientUid)
+        && incoming().patientName == existing().patientName
+        && incoming().mobileNumber == existing().mobileNumber
+        && incoming().email == existing().email
+        && incoming().testCategoryId == existing().testCategoryId
+        && incoming().testCategoryName == existing().testCategoryName
+        && incoming().department == existing().department
+        && incoming().appointmentDate == existing().appointmentDate
+        && incoming().preferredTime == existing().preferredTime
+        && incoming().message == existing().message
+        && incoming().hasReport == existing().hasReport
+        && incoming().reportKey == existing().reportKey
+        && incoming().reportOriginalName == existing().reportOriginalName
+        && incoming().reportContentType == existing().reportContentType
+        && incoming().reportSizeBytes == existing().reportSizeBytes
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().updatedByEmail == request.auth.token.email.lower()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedByEmail', 'updatedAt'])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // 4. Center Profile & Working Hours (Canonical doc /business_settings/main)
+    match /business_settings/{settingsId} {
+      allow get: if isValidId(settingsId) && settingsId == 'main';
+
+      allow list: if false;
+
+      allow create: if isValidId(settingsId)
+        && settingsId == 'main'
+        && isVerified()
+        && isValidBusinessSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(settingsId)
+        && settingsId == 'main'
+        && isVerified()
+        && isValidBusinessSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName', 'address', 'phonePrimary', 'phoneSecondary', 'email',
+          'weekdayHours', 'saturdayHours', 'sundayHours', 'homeCollectionHours',
+          'emergencyNotice', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+  }
+}

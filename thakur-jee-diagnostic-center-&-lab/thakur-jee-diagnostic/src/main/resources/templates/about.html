@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('About Us')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('about')}"></header>
+
+<main class="section">
+    <div class="container">
+        <p class="kicker">About THAKUR JEE Diagnostic Center &amp; Lab</p>
+        <h1 style="font-size:clamp(2rem,3.5vw,3rem);max-width:22ch;">Dependable clinical testing for families and physicians in Bhaunathpur.</h1>
+        <p style="color:var(--text-secondary);max-width:68ch;margin:16px 0 36px;">
+            Located directly on NH 33 in Bhaunathpur, Bihar, THAKUR JEE Diagnostic Center &amp; Lab combines calibrated
+            automated analyzers, strict pre-analytical sample handling, and attentive patient care to support timely medical decisions.
+        </p>
+
+        <div class="grid-2" style="margin-bottom:48px;">
+            <div class="hero-media">
+                <img th:src="@{/images/collection.jpg}" alt="Patient sample collection room at THAKUR JEE Diagnostic Center" />
+            </div>
+            <div class="surface-card" style="display:flex;flex-direction:column;justify-content:center;gap:16px;">
+                <h2 style="font-size:1.5rem;">Our Clinical Standards</h2>
+                <p style="color:var(--text-secondary);margin:0;">
+                    Every blood, urine, and microbiology specimen is barcoded at registration to prevent misidentification.
+                    Internal calibration checks are performed every morning prior to running patient samples.
+                </p>
+                <p style="color:var(--text-secondary);margin:0;">
+                    We collaborate closely with referring clinicians across Bhagalpur and neighboring blocks so patients
+                    receive clear, accurate reports without travelling long distances.
+                </p>
+                <div style="padding-top:12px;border-top:1px solid var(--border-subtle);font-size:0.9rem;color:var(--text-secondary);">
+                    <strong style="color:var(--burgundy);">Center Address:</strong>
+                    <span th:text="${settings.address}">6VPF+M44, NH 33, Bhaunathpur, Bihar 812004, India</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-3">
+            <div class="surface-card">
+                <h3>01. Sample Integrity</h3>
+                <p style="color:var(--text-secondary);margin:0;">100% single-use sterile needles, vacuum tubes, and temperature-monitored sample transport.</p>
+            </div>
+            <div class="surface-card">
+                <h3>02. Quality Calibration</h3>
+                <p style="color:var(--text-secondary);margin:0;">Daily control runs across hematology and clinical chemistry analyzers before reporting.</p>
+            </div>
+            <div class="surface-card">
+                <h3>03. Patient Respect</h3>
+                <p style="color:var(--text-secondary);margin:0;">Clean waiting area, gentle pediatric and senior phlebotomy, and clear preparation guidance.</p>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer(${settings})}"></footer>
+</body>
+</html>

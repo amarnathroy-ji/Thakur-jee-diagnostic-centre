@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Test Categories')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('categories')}"></header>
+
+<main class="section">
+    <div class="container">
+        <p class="kicker">Diagnostic Directory</p>
+        <h1 style="font-size:clamp(2rem,3.5vw,3rem);">Test Categories</h1>
+        <p style="color:var(--text-secondary);max-width:64ch;margin:12px 0 24px;">
+            Search in real time by pathology or imaging keyword (such as CBC, LFT, Thyroid, HbA1c, Dengue, ECG, or Ultrasound).
+            For scheduling or preparation guidance, book an appointment online or speak with our clinic desk.
+        </p>
+
+        <div class="surface-card" style="margin-bottom:24px;display:grid;gap:14px;">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <input id="categorySearch" type="search"
+                       placeholder="Search pathology or imaging tests (e.g., CBC, Thyroid, LFT, ECG, Ultrasound)..."
+                       style="flex:1;min-width:260px;padding:11px 14px;border:1px solid #D6D3D1;border-radius:6px;font-size:0.95rem;" />
+                <button id="clearSearchBtn" type="button" class="btn btn-outline" style="display:none;">Clear Search</button>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <span style="font-size:0.82rem;color:var(--text-muted);margin-right:4px;">Quick search:</span>
+                <button type="button" class="btn btn-outline" style="padding:5px 10px;font-size:0.8rem;" data-quick-keyword="CBC">CBC</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 10px;font-size:0.8rem;" data-quick-keyword="Thyroid">Thyroid</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 10px;font-size:0.8rem;" data-quick-keyword="Liver">Liver / LFT</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 10px;font-size:0.8rem;" data-quick-keyword="HbA1c">HbA1c</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 10px;font-size:0.8rem;" data-quick-keyword="Dengue">Dengue</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 10px;font-size:0.8rem;" data-quick-keyword="ECG">ECG</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 10px;font-size:0.8rem;" data-quick-keyword="Ultrasound">Ultrasound</button>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.82rem;" data-dept-filter="ALL">All Departments</button>
+                    <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:0.82rem;" data-dept-filter="Pathology">Pathology</button>
+                    <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:0.82rem;" data-dept-filter="Biochemistry">Biochemistry</button>
+                    <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:0.82rem;" data-dept-filter="Endocrinology">Endocrinology</button>
+                    <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:0.82rem;" data-dept-filter="Microbiology">Microbiology</button>
+                    <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:0.82rem;" data-dept-filter="Cardiology">Cardiology</button>
+                    <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:0.82rem;" data-dept-filter="Radiology &amp; Imaging">Imaging</button>
+                </div>
+                <span id="categoryResultCount" class="tabular" style="font-size:0.82rem;color:var(--text-muted);"></span>
+            </div>
+        </div>
+
+        <div id="categoryEmptyState" class="surface-card" style="display:none;text-align:center;padding:40px 24px;">
+            <p style="color:var(--text-secondary);margin-bottom:16px;">No pathology or imaging test categories matched your search keyword.</p>
+            <button id="resetCategoryFiltersBtn" type="button" class="btn btn-outline">Reset Filters</button>
+        </div>
+
+        <div class="grid-2">
+            <article class="surface-card" th:each="cat : ${categories}" data-category-card th:attr="data-department=${cat.department}">
+                <p class="meta-line">
+                    <span th:text="${cat.department}">Department</span>
+                    <span> · </span>
+                    <span th:text="${cat.sampleType}">Sample</span>
+                    <span> · </span>
+                    <span th:text="${cat.reportTurnaround}">Turnaround</span>
+                </p>
+                <h2 style="font-size:1.25rem;" th:text="${cat.name}">Category Name</h2>
+                <p style="color:var(--text-secondary);font-size:0.94rem;margin:0 0 12px;" th:text="${cat.description}"></p>
+                <p th:if="${cat.preparationNote != null and !cat.preparationNote.isBlank()}"
+                   style="font-size:0.86rem;color:var(--green);margin:0 0 18px;">
+                    Preparation: <span th:text="${cat.preparationNote}"></span>
+                </p>
+                <a th:href="@{/book-appointment(categoryId=${cat.id})}" class="btn btn-outline">Schedule Appointment</a>
+            </article>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer(${settings})}"></footer>
+</body>
+</html>

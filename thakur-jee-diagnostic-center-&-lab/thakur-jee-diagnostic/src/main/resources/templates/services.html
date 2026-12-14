@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Services')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('services')}"></header>
+
+<main class="section">
+    <div class="container">
+        <p class="kicker">Diagnostic Services</p>
+        <h1 style="font-size:clamp(2rem,3.5vw,3rem);max-width:22ch;">Clinical laboratory &amp; diagnostic services tailored to every stage of care.</h1>
+        <p style="color:var(--text-secondary);max-width:66ch;margin:14px 0 36px;">
+            Whether your physician has prescribed routine blood monitoring, hormonal testing, cardiac screening, or diagnostic imaging,
+            our center provides coordinated testing with reliable turnaround times.
+        </p>
+
+        <div class="grid-2" style="margin-bottom:40px;">
+            <article class="surface-card">
+                <p class="meta-line">01 · Core Laboratory</p>
+                <h3>Automated Pathology &amp; Biochemistry</h3>
+                <p style="color:var(--text-secondary);">Hematology, liver and kidney panels, diabetes monitoring (HbA1c, fasting &amp; PP glucose), lipid profile, and serum electrolytes.</p>
+            </article>
+            <article class="surface-card">
+                <p class="meta-line">02 · Specialized Assays</p>
+                <h3>Hormone, Thyroid &amp; Vitamin Panels</h3>
+                <p style="color:var(--text-secondary);">Thyroid function profiles (T3, T4, TSH), Vitamin D, Vitamin B12, iron studies, ferritin, and reproductive endocrine markers.</p>
+            </article>
+            <article class="surface-card">
+                <p class="meta-line">03 · Cardiology &amp; Imaging</p>
+                <h3>Digital ECG &amp; Ultrasound</h3>
+                <p style="color:var(--text-secondary);">Resting 12-lead ECG evaluations and non-invasive abdominal, pelvic, and obstetric ultrasound diagnostics.</p>
+            </article>
+            <article class="surface-card">
+                <p class="meta-line">04 · Convenience</p>
+                <h3>Morning Home Sample Collection</h3>
+                <p style="color:var(--text-secondary);" th:text="${settings.homeCollectionHours + '. Trained technicians visit nearby localities in Bhaunathpur and NH 33 corridor.'}"></p>
+            </article>
+        </div>
+
+        <div class="grid-2" style="align-items:center;">
+            <div class="hero-media">
+                <img th:src="@{/images/imaging.jpg}" alt="Ultrasound and ECG diagnostic consultation suite" />
+            </div>
+            <div>
+                <h2 style="font-size:1.75rem;">Need guidance on preparing for your test?</h2>
+                <p style="color:var(--text-secondary);margin-bottom:20px;">
+                    Review sample requirements and fasting instructions across our diagnostic test categories, or schedule your appointment directly online.
+                </p>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                    <a th:href="@{/test-categories}" class="btn btn-outline">View Test Categories</a>
+                    <a th:href="@{/book-appointment}" class="btn btn-primary">Book Appointment</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer(${settings})}"></footer>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Contact Us')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('contact')}"></header>
+
+<main class="section">
+    <div class="container">
+        <p class="kicker">Visit &amp; Contact</p>
+        <h1 style="font-size:clamp(2rem,3.5vw,3rem);">Contact THAKUR JEE Diagnostic Center &amp; Lab</h1>
+
+        <div class="grid-2" style="margin-top:32px;">
+            <div class="surface-card" style="display:grid;gap:18px;">
+                <div>
+                    <h2 style="font-size:1.25rem;margin-bottom:6px;">Center Location</h2>
+                    <p style="color:var(--text-secondary);margin:0;" th:text="${settings.address}">6VPF+M44, NH 33, Bhaunathpur, Bihar 812004, India</p>
+                </div>
+                <div>
+                    <h2 style="font-size:1.25rem;margin-bottom:6px;">Phone &amp; Email</h2>
+                    <p style="color:var(--text-secondary);margin:0;">
+                        Primary: <strong class="tabular" th:text="${settings.phonePrimary}"></strong><br/>
+                        <span th:if="${settings.phoneSecondary != null and !settings.phoneSecondary.isBlank()}">
+                            Desk: <strong class="tabular" th:text="${settings.phoneSecondary}"></strong><br/>
+                        </span>
+                        Email: <strong th:text="${settings.email}"></strong>
+                    </p>
+                </div>
+                <div>
+                    <h2 style="font-size:1.25rem;margin-bottom:6px;">Working Hours</h2>
+                    <p style="color:var(--text-secondary);margin:0 0 6px;" th:text="${settings.weekdayHours}"></p>
+                    <p style="color:var(--text-secondary);margin:0 0 6px;" th:text="${settings.saturdayHours}"></p>
+                    <p style="color:var(--text-secondary);margin:0 0 6px;" th:text="${settings.sundayHours}"></p>
+                    <p style="color:var(--green);font-weight:600;margin:8px 0 0;" th:text="${settings.homeCollectionHours}"></p>
+                </div>
+            </div>
+
+            <div class="surface-card" style="display:flex;flex-direction:column;justify-content:space-between;">
+                <div>
+                    <h2 style="font-size:1.35rem;">Directions along NH 33</h2>
+                    <p style="color:var(--text-secondary);">
+                        Conveniently situated on National Highway 33 in Bhaunathpur (PIN 812004), Bihar. Ground-level patient entrance with wheelchair access and dedicated morning fasting sample counter.
+                    </p>
+                    <p th:if="${settings.emergencyNotice != null and !settings.emergencyNotice.isBlank()}"
+                       style="font-size:0.9rem;color:var(--burgundy);margin-top:14px;" th:text="${settings.emergencyNotice}"></p>
+                </div>
+                <div style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;">
+                    <a th:href="@{/book-appointment}" class="btn btn-primary">Book an Appointment</a>
+                    <a th:href="@{/test-categories}" class="btn btn-outline">Browse Test Categories</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer(${settings})}"></footer>
+</body>
+</html>
