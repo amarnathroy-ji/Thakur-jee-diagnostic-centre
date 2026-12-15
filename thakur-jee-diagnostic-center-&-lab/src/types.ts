@@ -16,6 +16,14 @@ export interface TestCategory {
   updatedAt?: string;
 }
 
+export interface ReportAiAnalysisResult {
+  matchedCategoryIds: string[];
+  detectedTests: string[];
+  extractedPatientName: string;
+  clinicalNotes: string;
+  summary: string;
+}
+
 export interface Appointment {
   id: string;
   bookingReference: string;
@@ -25,11 +33,15 @@ export interface Appointment {
   email: string;
   testCategoryId: string;
   testCategoryName: string;
+  selectedCategoryIds: string[];
+  selectedCategoryNames: string[];
+  aiDetectedTests: string[];
   department: string;
   appointmentDate: string;
   preferredTime: string;
   collectionType: CollectionType;
   homeCollectionAddress: string;
+  homeCollectionCoords: string;
   message: string;
   hasReport: boolean;
   reportKey: string;
