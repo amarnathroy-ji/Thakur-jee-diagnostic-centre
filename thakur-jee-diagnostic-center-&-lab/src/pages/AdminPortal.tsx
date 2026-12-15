@@ -18,8 +18,10 @@ import {
 import { auth, authFetch, logOut, signInWithEmail, signInWithGoogle } from '../lib/firebase';
 import {
   authorizeStaffAdminOwner,
+  bulkDeleteAppointmentsAdmin,
   createTestCategoryAdmin,
   deactivateStaffAdminOwner,
+  deleteAppointmentAdmin,
   deleteOrArchiveTestCategoryAdmin,
   ensureInitialFirestoreSeed,
   formatFriendlyFirestoreError,
@@ -53,6 +55,11 @@ const STATUS_STYLES: Record<AppointmentStatus, string> = {
   COMPLETED: 'text-stone-800 font-semibold',
   CANCELLED: 'text-red-700 font-semibold',
 };
+
+function buildGoogleMapsLocationUrl(appointment: Appointment): string {
+  const queryTarget = appointment.homeCollectionCoords?.trim() || appointment.homeCollectionAddress?.trim();
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(queryTarget)}`;
+}
 
 function mapAdminAuthError(err: unknown): string {
   if (err && typeof err === 'object' && 'code' in err) {
@@ -97,6 +104,12 @@ export default function AdminPortal({
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [seedingCatalog, setSeedingCatalog] = useState(false);
   const [busyAppointmentId, setBusyAppointmentId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState('');
+  const [confirmSectionDelete, setConfirmSectionDelete] = useState<
+    null | 'SINGLE' | 'CANCELLED' | 'COMPLETED'
+  >(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Inline admin notes draft per appointment ID
   const [notesDrafts, setNotesDrafts] = useState<Record<string, string>>({});
@@ -239,6 +252,8 @@ export default function AdminPortal({
           a.email.toLowerCase().includes(q) ||
           a.bookingReference.toLowerCase().includes(q) ||
           a.testCategoryName.toLowerCase().includes(q) ||
+          a.selectedCategoryNames.some((n) => n.toLowerCase().includes(q)) ||
+          a.aiDetectedTests.some((t) => t.toLowerCase().includes(q)) ||
           a.homeCollectionAddress.toLowerCase().includes(q);
         if (!match) return false;
       }
@@ -349,6 +364,51 @@ export default function AdminPortal({
       setLoadError(formatFriendlyFirestoreError(err, 'Unable to save staff notes.'));
     } finally {
       setBusyAppointmentId(null);
+    }
+  };
+
+  const handleDeleteAppointment = async (appointment: Appointment) => {
+    if (!user) return;
+    setBusyAppointmentId(appointment.id);
+    setLoadError(null);
+    setActionFeedback(null);
+    try {
+      await deleteAppointmentAdmin(appointment.id);
+      setConfirmDeleteId(null);
+      if (deleteTargetId === appointment.id) {
+        setDeleteTargetId('');
+        setConfirmSectionDelete(null);
+      }
+      setActionFeedback(
+        `Appointment ${appointment.bookingReference} (${appointment.patientName}) permanently deleted.`
+      );
+    } catch (err) {
+      setLoadError(formatFriendlyFirestoreError(err, 'Unable to delete appointment.'));
+    } finally {
+      setBusyAppointmentId(null);
+    }
+  };
+
+  const handleBulkDeleteByStatus = async (status: 'CANCELLED' | 'COMPLETED') => {
+    if (!user) return;
+    const targets = allAppointments.filter((a) => a.status === status).map((a) => a.id);
+    if (targets.length === 0) {
+      setConfirmSectionDelete(null);
+      return;
+    }
+    setBulkDeleting(true);
+    setLoadError(null);
+    setActionFeedback(null);
+    try {
+      const deletedCount = await bulkDeleteAppointmentsAdmin(targets);
+      setConfirmSectionDelete(null);
+      setActionFeedback(
+        `Deleted ${deletedCount} ${status.toLowerCase()} appointment ${deletedCount === 1 ? 'record' : 'records'}.`
+      );
+    } catch (err) {
+      setLoadError(formatFriendlyFirestoreError(err, 'Unable to delete selected appointment records.'));
+    } finally {
+      setBulkDeleting(false);
     }
   };
 
@@ -786,15 +846,37 @@ export default function AdminPortal({
                             <div className="font-medium text-[#1C1917]">{a.patientName}</div>
                             <div className="text-xs text-stone-500 font-mono-tabular">{a.mobileNumber}</div>
                             {a.collectionType === 'HOME_COLLECTION' && a.homeCollectionAddress && (
-                              <div className="mt-1 inline-flex items-start gap-1 text-xs text-[#1B6B4A] max-w-xs">
+                              <a
+                                href={buildGoogleMapsLocationUrl(a)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Open patient doorstep location in Google Maps"
+                                className="mt-1 inline-flex items-start gap-1 text-xs text-[#1B6B4A] hover:text-[#145338] hover:underline max-w-xs group"
+                              >
                                 <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                                <span>{a.homeCollectionAddress}</span>
-                              </div>
+                                <span>
+                                  {a.homeCollectionAddress}
+                                  <span className="ml-1 inline-flex items-center gap-0.5 font-semibold text-[#7A1C33]">
+                                    (Open Map
+                                    <ExternalLink className="w-3 h-3" />)
+                                  </span>
+                                </span>
+                              </a>
                             )}
                           </td>
                           <td className="py-3 px-4 text-stone-700">
-                            <div>{a.testCategoryName}</div>
-                            <div className="text-xs text-stone-500">
+                            <div className="space-y-0.5">
+                              {a.selectedCategoryNames.map((catName, idx) => (
+                                <div key={`${a.id}-dash-cat-${idx}`}>
+                                  {a.selectedCategoryNames.length > 1 ? `${idx + 1}. ` : ''}
+                                  {catName}
+                                </div>
+                              ))}
+                            </div>
+                            <div className="text-xs text-stone-500 mt-0.5">
+                              {a.selectedCategoryNames.length > 1
+                                ? `${a.selectedCategoryNames.length} Tests · `
+                                : ''}
                               {a.collectionType === 'HOME_COLLECTION' ? 'Home Collection' : 'Center Visit'}
                             </div>
                           </td>
@@ -1104,13 +1186,30 @@ export default function AdminPortal({
                               {a.email ? ` · ${a.email}` : ''}
                             </div>
                             {a.collectionType === 'HOME_COLLECTION' && a.homeCollectionAddress && (
-                              <div className="mt-1.5 p-2 rounded bg-[#1B6B4A]/[0.06] border border-[#1B6B4A]/20 text-xs text-[#1C1917] max-w-xs">
-                                <div className="font-semibold text-[#1B6B4A] inline-flex items-center gap-1 mb-0.5">
-                                  <MapPin className="w-3.5 h-3.5 shrink-0" />
-                                  <span>Home Collection Address</span>
+                              <a
+                                href={buildGoogleMapsLocationUrl(a)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Click to open user location directly in Google Maps"
+                                className="mt-1.5 block p-2 rounded bg-[#1B6B4A]/[0.06] hover:bg-[#1B6B4A]/[0.12] border border-[#1B6B4A]/25 hover:border-[#1B6B4A] text-xs text-[#1C1917] max-w-xs transition-colors"
+                              >
+                                <div className="flex items-center justify-between gap-2 font-semibold text-[#1B6B4A] mb-0.5">
+                                  <span className="inline-flex items-center gap-1">
+                                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Home Collection Location</span>
+                                  </span>
+                                  <span className="inline-flex items-center gap-0.5 text-[11px] text-[#7A1C33] whitespace-nowrap">
+                                    Open Map
+                                    <ExternalLink className="w-3 h-3" />
+                                  </span>
                                 </div>
                                 <p className="text-stone-700 leading-snug">{a.homeCollectionAddress}</p>
-                              </div>
+                                {a.homeCollectionCoords && (
+                                  <p className="text-[10px] font-mono-tabular text-stone-500 mt-0.5">
+                                    GPS: {a.homeCollectionCoords}
+                                  </p>
+                                )}
+                              </a>
                             )}
                             {a.message && <p className="text-xs text-stone-500 mt-1 max-w-xs">{a.message}</p>}
                             {a.hasReport && (
@@ -1125,8 +1224,23 @@ export default function AdminPortal({
                             )}
                           </td>
                           <td className="py-3.5 px-4 text-stone-700">
-                            <div>{a.testCategoryName}</div>
+                            <div className="space-y-0.5">
+                              {a.selectedCategoryNames.map((catName, idx) => (
+                                <div key={`${a.id}-mgmt-cat-${idx}`} className="font-medium text-[#1C1917]">
+                                  {a.selectedCategoryNames.length > 1 ? `${idx + 1}. ` : ''}
+                                  {catName}
+                                </div>
+                              ))}
+                            </div>
+                            {a.aiDetectedTests.length > 0 && (
+                              <div className="text-[11px] text-[#7A1C33] mt-1 max-w-xs">
+                                AI Detected: {a.aiDetectedTests.join(', ')}
+                              </div>
+                            )}
                             <div className="text-xs text-stone-500 mt-0.5">
+                              {a.selectedCategoryNames.length > 1
+                                ? `${a.selectedCategoryNames.length} Tests · `
+                                : ''}
                               {a.collectionType === 'HOME_COLLECTION' ? 'Home Collection' : 'Center Visit'}
                             </div>
                           </td>
@@ -1158,37 +1272,70 @@ export default function AdminPortal({
                               </button>
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
-                            {a.status !== 'CONFIRMED' && (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleStatusUpdate(a, 'CONFIRMED')}
-                                className="px-2.5 py-1 text-xs font-semibold text-white bg-[#1B6B4A] hover:bg-[#145338] disabled:opacity-50 rounded cursor-pointer"
-                              >
-                                Confirm
-                              </button>
-                            )}
-                            {a.status !== 'COMPLETED' && (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleStatusUpdate(a, 'COMPLETED')}
-                                className="px-2.5 py-1 text-xs font-semibold text-white bg-[#7A1C33] hover:bg-[#5B1224] disabled:opacity-50 rounded cursor-pointer"
-                              >
-                                Complete
-                              </button>
-                            )}
-                            {a.status !== 'CANCELLED' && (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleStatusUpdate(a, 'CANCELLED')}
-                                className="px-2.5 py-1 text-xs font-semibold text-stone-700 border border-stone-300 hover:border-red-600 hover:text-red-700 disabled:opacity-50 rounded cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                            )}
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                              {a.status !== 'CONFIRMED' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleStatusUpdate(a, 'CONFIRMED')}
+                                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#1B6B4A] hover:bg-[#145338] disabled:opacity-50 rounded cursor-pointer"
+                                >
+                                  Confirm
+                                </button>
+                              )}
+                              {a.status !== 'COMPLETED' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleStatusUpdate(a, 'COMPLETED')}
+                                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#7A1C33] hover:bg-[#5B1224] disabled:opacity-50 rounded cursor-pointer"
+                                >
+                                  Complete
+                                </button>
+                              )}
+                              {a.status !== 'CANCELLED' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleStatusUpdate(a, 'CANCELLED')}
+                                  className="px-2.5 py-1 text-xs font-semibold text-stone-700 border border-stone-300 hover:border-amber-600 hover:text-amber-800 disabled:opacity-50 rounded cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              )}
+                              {confirmDeleteId === a.id ? (
+                                <span className="inline-flex items-center gap-1 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleDeleteAppointment(a)}
+                                    className="px-2 py-0.5 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 disabled:opacity-50 rounded cursor-pointer"
+                                  >
+                                    {isBusy ? 'Deleting...' : 'Confirm'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="px-1.5 py-0.5 text-xs font-medium text-stone-600 hover:text-stone-900 cursor-pointer"
+                                  >
+                                    No
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setConfirmDeleteId(a.id)}
+                                  title="Delete appointment"
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-red-700 border border-red-200 hover:bg-red-50 hover:border-red-400 disabled:opacity-50 rounded cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Delete
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1197,6 +1344,136 @@ export default function AdminPortal({
                 </tbody>
               </table>
             </div>
+
+            {/* Dedicated Delete Appointments Section */}
+            <section className="bg-white border border-red-200/80 rounded-lg p-6 space-y-5">
+              <div className="flex items-start gap-2.5">
+                <Trash2 className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-display font-bold text-base text-[#1C1917]">
+                    Delete Appointments
+                  </h2>
+                  <p className="text-xs text-stone-600 mt-0.5">
+                    Permanently remove an individual appointment record or clear cancelled and completed bookings from the database.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-stone-200">
+                {/* Delete specific appointment */}
+                <div className="space-y-3">
+                  <label
+                    htmlFor="deleteAppointmentSelect"
+                    className="block text-xs font-semibold text-stone-700"
+                  >
+                    Delete Specific Appointment
+                  </label>
+                  <select
+                    id="deleteAppointmentSelect"
+                    value={deleteTargetId}
+                    onChange={(e) => {
+                      setDeleteTargetId(e.target.value);
+                      setConfirmSectionDelete(null);
+                    }}
+                    className="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-md focus:outline-none focus:border-red-600"
+                  >
+                    <option value="">Select an appointment to delete...</option>
+                    {allAppointments.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.bookingReference} — {a.patientName} ({a.appointmentDate} · {a.status})
+                      </option>
+                    ))}
+                  </select>
+
+                  {deleteTargetId && (() => {
+                    const selectedAppt = allAppointments.find((a) => a.id === deleteTargetId);
+                    if (!selectedAppt) return null;
+                    return confirmSectionDelete === 'SINGLE' ? (
+                      <div className="flex flex-wrap items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-md text-xs">
+                        <span className="text-red-900 font-medium">
+                          Permanently delete {selectedAppt.bookingReference} ({selectedAppt.patientName})?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyAppointmentId === selectedAppt.id}
+                          onClick={() => handleDeleteAppointment(selectedAppt)}
+                          className="px-3 py-1.5 font-semibold text-white bg-red-700 hover:bg-red-800 disabled:opacity-50 rounded cursor-pointer"
+                        >
+                          {busyAppointmentId === selectedAppt.id ? 'Deleting...' : 'Yes, Delete'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmSectionDelete(null)}
+                          className="px-2.5 py-1.5 font-semibold text-stone-700 bg-white border border-stone-300 rounded cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmSectionDelete('SINGLE')}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-md cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete Selected Appointment
+                      </button>
+                    );
+                  })()}
+                </div>
+
+                {/* Bulk cleanup by status */}
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold text-stone-700">
+                    Bulk Cleanup by Status
+                  </p>
+                  <div className="flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      disabled={bulkDeleting || summary.cancelledCount === 0}
+                      onClick={() => setConfirmSectionDelete('CANCELLED')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 disabled:opacity-50 rounded-md cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete All Cancelled ({summary.cancelledCount})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bulkDeleting || summary.completedCount === 0}
+                      onClick={() => setConfirmSectionDelete('COMPLETED')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-stone-700 bg-stone-50 border border-stone-300 hover:border-red-400 hover:text-red-700 disabled:opacity-50 rounded-md cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete All Completed ({summary.completedCount})
+                    </button>
+                  </div>
+
+                  {(confirmSectionDelete === 'CANCELLED' || confirmSectionDelete === 'COMPLETED') && (
+                    <div className="flex flex-wrap items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-md text-xs">
+                      <span className="text-red-900 font-medium">
+                        Permanently delete all {confirmSectionDelete.toLowerCase()} appointments? This cannot be undone.
+                      </span>
+                      <button
+                        type="button"
+                        disabled={bulkDeleting}
+                        onClick={() => handleBulkDeleteByStatus(confirmSectionDelete)}
+                        className="px-3 py-1.5 font-semibold text-white bg-red-700 hover:bg-red-800 disabled:opacity-50 rounded cursor-pointer"
+                      >
+                        {bulkDeleting ? 'Deleting...' : 'Confirm Bulk Delete'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bulkDeleting}
+                        onClick={() => setConfirmSectionDelete(null)}
+                        className="px-2.5 py-1.5 font-semibold text-stone-700 bg-white border border-stone-300 rounded cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
           </div>
         )}
 
