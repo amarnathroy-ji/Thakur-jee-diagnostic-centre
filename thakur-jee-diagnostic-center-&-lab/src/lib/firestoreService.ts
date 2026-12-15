@@ -287,11 +287,13 @@ export interface CreateAppointmentInput {
   patientName: string;
   mobileNumber: string;
   email: string;
-  category: TestCategory;
+  categories: TestCategory[];
+  aiDetectedTests?: string[];
   appointmentDate: string;
   preferredTime: string;
   collectionType: CollectionType;
   homeCollectionAddress: string;
+  homeCollectionCoords?: string;
   message: string;
   reportAttachment?: {
     fileName: string;
@@ -299,6 +301,8 @@ export interface CreateAppointmentInput {
     dataBase64: string;
   };
 }
+
+const COORDS_REGEX = /^-?[0-9]{1,2}(\.[0-9]{1,7})?,-?[0-9]{1,3}(\.[0-9]{1,7})?$/;
 
 export async function createPublicAppointment(input: CreateAppointmentInput): Promise<Appointment> {
   const patientName = input.patientName.trim().slice(0, 120);
@@ -312,8 +316,21 @@ export async function createPublicAppointment(input: CreateAppointmentInput): Pr
     collectionType === 'HOME_COLLECTION'
       ? input.homeCollectionAddress.trim().slice(0, 350)
       : '';
+  const rawCoords = (input.homeCollectionCoords ?? '').trim().slice(0, 40);
+  const homeCollectionCoords =
+    collectionType === 'HOME_COLLECTION' && COORDS_REGEX.test(rawCoords) ? rawCoords : '';
   const message = input.message.trim().slice(0, 600);
   const todayStr = new Date().toISOString().split('T')[0];
+
+  // Deduplicate and bound selected categories (1..10)
+  const seenCatIds = new Set<string>();
+  const cleanCategories: TestCategory[] = [];
+  for (const cat of input.categories ?? []) {
+    if (cat?.id && !seenCatIds.has(cat.id) && cleanCategories.length < 10) {
+      seenCatIds.add(cat.id);
+      cleanCategories.push(cat);
+    }
+  }
 
   if (patientName.length < 2 || patientName.length > 120) {
     throw new Error('Patient name must be between 2 and 120 characters.');
@@ -333,9 +350,20 @@ export async function createPublicAppointment(input: CreateAppointmentInput): Pr
   if (collectionType === 'HOME_COLLECTION' && homeCollectionAddress.length < 10) {
     throw new Error('Please enter a complete home collection address (at least 10 characters).');
   }
-  if (!input.category?.id) {
-    throw new Error('Please select an active test category.');
+  if (cleanCategories.length === 0) {
+    throw new Error('Please select at least one active test category.');
   }
+
+  const primaryCategory = cleanCategories[0];
+  const selectedCategoryIds = cleanCategories.map((c) => c.id);
+  const selectedCategoryNames = cleanCategories.map((c) => c.name.slice(0, 120));
+  const aiDetectedTests = Array.from(
+    new Set(
+      (input.aiDetectedTests ?? [])
+        .map((t) => String(t ?? '').trim().slice(0, 80))
+        .filter(Boolean)
+    )
+  ).slice(0, 20);
 
   // Optional report upload to server file storage (returns compact metadata, no blobs in Firestore)
   let reportKey = '';
@@ -384,13 +412,17 @@ export async function createPublicAppointment(input: CreateAppointmentInput): Pr
     patientName,
     mobileNumber,
     email,
-    testCategoryId: input.category.id,
-    testCategoryName: input.category.name.slice(0, 120),
-    department: input.category.department.slice(0, 80),
+    testCategoryId: primaryCategory.id,
+    testCategoryName: primaryCategory.name.slice(0, 120),
+    selectedCategoryIds,
+    selectedCategoryNames,
+    aiDetectedTests,
+    department: primaryCategory.department.slice(0, 80),
     appointmentDate,
     preferredTime,
     collectionType,
     homeCollectionAddress,
+    homeCollectionCoords,
     message,
     hasReport,
     reportKey,
@@ -413,13 +445,17 @@ export async function createPublicAppointment(input: CreateAppointmentInput): Pr
       patientName,
       mobileNumber,
       email,
-      testCategoryId: input.category.id,
-      testCategoryName: input.category.name,
-      department: input.category.department,
+      testCategoryId: primaryCategory.id,
+      testCategoryName: primaryCategory.name,
+      selectedCategoryIds,
+      selectedCategoryNames,
+      aiDetectedTests,
+      department: primaryCategory.department,
       appointmentDate,
       preferredTime,
       collectionType,
       homeCollectionAddress,
+      homeCollectionCoords,
       message,
       hasReport,
       reportKey,
@@ -688,6 +724,24 @@ export async function deleteOrArchiveTestCategoryAdmin(
 
 function mapAppointmentDoc(docSnap: { id: string; data: () => Record<string, unknown> }): Appointment {
   const d = docSnap.data();
+  const primaryId = String(d.testCategoryId ?? '');
+  const primaryName = String(d.testCategoryName ?? '');
+  const selectedCategoryIds =
+    Array.isArray(d.selectedCategoryIds) && d.selectedCategoryIds.length > 0
+      ? d.selectedCategoryIds.map((x) => String(x ?? '')).filter(Boolean)
+      : primaryId
+      ? [primaryId]
+      : [];
+  const selectedCategoryNames =
+    Array.isArray(d.selectedCategoryNames) && d.selectedCategoryNames.length > 0
+      ? d.selectedCategoryNames.map((x) => String(x ?? '')).filter(Boolean)
+      : primaryName
+      ? [primaryName]
+      : [];
+  const aiDetectedTests = Array.isArray(d.aiDetectedTests)
+    ? d.aiDetectedTests.map((x) => String(x ?? '')).filter(Boolean)
+    : [];
+
   return {
     id: docSnap.id,
     bookingReference: String(d.bookingReference ?? ''),
@@ -695,13 +749,17 @@ function mapAppointmentDoc(docSnap: { id: string; data: () => Record<string, unk
     patientName: String(d.patientName ?? ''),
     mobileNumber: String(d.mobileNumber ?? ''),
     email: String(d.email ?? ''),
-    testCategoryId: String(d.testCategoryId ?? ''),
-    testCategoryName: String(d.testCategoryName ?? ''),
+    testCategoryId: primaryId,
+    testCategoryName: primaryName,
+    selectedCategoryIds,
+    selectedCategoryNames,
+    aiDetectedTests,
     department: String(d.department ?? ''),
     appointmentDate: String(d.appointmentDate ?? ''),
     preferredTime: String(d.preferredTime ?? ''),
     collectionType: d.collectionType === 'HOME_COLLECTION' ? 'HOME_COLLECTION' : 'CENTER_VISIT',
     homeCollectionAddress: String(d.homeCollectionAddress ?? ''),
+    homeCollectionCoords: String(d.homeCollectionCoords ?? ''),
     message: String(d.message ?? ''),
     hasReport: Boolean(d.hasReport),
     reportKey: String(d.reportKey ?? ''),
@@ -757,6 +815,8 @@ export async function fetchAppointmentsAdmin(filters: {
           r.email.toLowerCase().includes(q) ||
           r.bookingReference.toLowerCase().includes(q) ||
           r.testCategoryName.toLowerCase().includes(q) ||
+          r.selectedCategoryNames.some((n) => n.toLowerCase().includes(q)) ||
+          r.aiDetectedTests.some((t) => t.toLowerCase().includes(q)) ||
           r.homeCollectionAddress.toLowerCase().includes(q)
       );
     }
@@ -947,9 +1007,10 @@ export async function updateAppointmentStatusAdmin(
   adminNotes?: string
 ): Promise<void> {
   const path = `appointments/${appointmentId}`;
+  const actorEmail = (auth.currentUser?.email || adminEmail).trim().toLowerCase();
   const updatePayload: Record<string, unknown> = {
     status,
-    updatedByEmail: adminEmail.trim().toLowerCase(),
+    updatedByEmail: actorEmail,
     updatedAt: serverTimestamp(),
   };
   if (adminNotes !== undefined) {
@@ -959,6 +1020,30 @@ export async function updateAppointmentStatusAdmin(
     await updateDoc(doc(db, 'appointments', appointmentId), updatePayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteAppointmentAdmin(appointmentId: string): Promise<void> {
+  const path = `appointments/${appointmentId}`;
+  try {
+    await deleteDoc(doc(db, 'appointments', appointmentId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function bulkDeleteAppointmentsAdmin(appointmentIds: string[]): Promise<number> {
+  const uniqueIds = Array.from(new Set(appointmentIds.filter(Boolean))).slice(0, 100);
+  if (uniqueIds.length === 0) return 0;
+  const batch = writeBatch(db);
+  for (const id of uniqueIds) {
+    batch.delete(doc(db, 'appointments', id));
+  }
+  try {
+    await batch.commit();
+    return uniqueIds.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'appointments_bulk_delete');
   }
 }
 
