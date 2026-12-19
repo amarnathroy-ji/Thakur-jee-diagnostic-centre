@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ArrowRight,
+  Download,
   FileText,
   LogOut,
   MailCheck,
@@ -9,6 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import {
+  authFetch,
   logOut,
   resendVerificationEmail,
   signInWithEmail,
@@ -187,6 +189,30 @@ export default function LoginPortalPage({
     setInfoNotice(null);
   };
 
+  const handleDownloadReport = async (appointment: Appointment) => {
+    if (!appointment.hasReport) return;
+    setError(null);
+    try {
+      const res = await authFetch(`/api/reports/${encodeURIComponent(appointment.id)}`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || 'Could not download your attached report.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = appointment.reportOriginalName || `report-${appointment.bookingReference}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(formatFriendlyFirestoreError(err, 'Could not download your attached report.'));
+    }
+  };
+
   if (!authReady) {
     return (
       <div className="max-w-[960px] mx-auto px-6 py-20 text-center text-sm text-stone-600">
@@ -352,9 +378,24 @@ export default function LoginPortalPage({
                             {a.bookingReference}
                           </td>
                           <td className="py-3.5 px-4">
-                            <div className="font-medium text-[#1C1917]">{a.testCategoryName}</div>
-                            <div className="text-xs text-stone-500">
-                              {a.department} ·{' '}
+                            <div className="space-y-0.5">
+                              {a.selectedCategoryNames.map((catName, idx) => (
+                                <div key={`${a.id}-cat-${idx}`} className="font-medium text-[#1C1917]">
+                                  {a.selectedCategoryNames.length > 1 ? `${idx + 1}. ` : ''}
+                                  {catName}
+                                </div>
+                              ))}
+                            </div>
+                            {a.aiDetectedTests.length > 0 && (
+                              <div className="text-[11px] text-[#7A1C33] mt-1">
+                                AI Detected: {a.aiDetectedTests.join(', ')}
+                              </div>
+                            )}
+                            <div className="text-xs text-stone-500 mt-0.5">
+                              {a.selectedCategoryNames.length > 1
+                                ? `${a.selectedCategoryNames.length} Tests`
+                                : a.department}{' '}
+                              ·{' '}
                               <span
                                 className={
                                   a.collectionType === 'HOME_COLLECTION'
@@ -380,12 +421,19 @@ export default function LoginPortalPage({
                           </td>
                           <td className="py-3.5 px-4 text-xs text-stone-600">
                             {a.hasReport && a.reportOriginalName ? (
-                              <span className="inline-flex items-center gap-1 text-[#1B6B4A] font-medium">
-                                <FileText className="w-3.5 h-3.5 shrink-0" />
+                              <button
+                                type="button"
+                                onClick={() => void handleDownloadReport(a)}
+                                className="inline-flex items-center gap-1.5 text-[#1B6B4A] font-semibold hover:underline cursor-pointer"
+                              >
+                                <Download className="w-3.5 h-3.5 shrink-0" />
                                 <span className="truncate max-w-[180px]">{a.reportOriginalName}</span>
-                              </span>
+                              </button>
                             ) : (
-                              <span className="text-stone-400">None</span>
+                              <span className="text-stone-400 inline-flex items-center gap-1">
+                                <FileText className="w-3.5 h-3.5 shrink-0" />
+                                Pending
+                              </span>
                             )}
                           </td>
                           <td className={`py-3.5 px-4 text-xs ${STATUS_STYLES[a.status]}`}>
