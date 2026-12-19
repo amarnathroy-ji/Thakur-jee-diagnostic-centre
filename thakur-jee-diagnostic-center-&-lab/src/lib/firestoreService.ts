@@ -1023,6 +1023,69 @@ export async function updateAppointmentStatusAdmin(
   }
 }
 
+export async function attachReportToAppointmentAdmin(
+  appointmentId: string,
+  report: {
+    reportKey: string;
+    originalName: string;
+    contentType: string;
+    sizeBytes: number;
+  },
+  adminEmail: string
+): Promise<void> {
+  const reportKey = String(report.reportKey ?? '').trim();
+  const reportOriginalName = String(report.originalName ?? 'diagnostic-report').trim().slice(0, 180);
+  const reportContentType = String(report.contentType ?? '').trim().toLowerCase();
+  const reportSizeBytes = Math.floor(Number(report.sizeBytes ?? 0));
+
+  if (
+    !REPORT_KEY_REGEX.test(reportKey) ||
+    !reportKey ||
+    !ALLOWED_REPORT_CONTENT_TYPES.has(reportContentType) ||
+    reportSizeBytes <= 0 ||
+    reportSizeBytes > MAX_REPORT_BYTES
+  ) {
+    throw new Error('Attached report metadata failed validation.');
+  }
+
+  const path = `appointments/${appointmentId}`;
+  const actorEmail = (auth.currentUser?.email || adminEmail).trim().toLowerCase();
+  try {
+    await updateDoc(doc(db, 'appointments', appointmentId), {
+      hasReport: true,
+      reportKey,
+      reportOriginalName,
+      reportContentType,
+      reportSizeBytes,
+      updatedByEmail: actorEmail,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function removeReportFromAppointmentAdmin(
+  appointmentId: string,
+  adminEmail: string
+): Promise<void> {
+  const path = `appointments/${appointmentId}`;
+  const actorEmail = (auth.currentUser?.email || adminEmail).trim().toLowerCase();
+  try {
+    await updateDoc(doc(db, 'appointments', appointmentId), {
+      hasReport: false,
+      reportKey: '',
+      reportOriginalName: '',
+      reportContentType: '',
+      reportSizeBytes: 0,
+      updatedByEmail: actorEmail,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function deleteAppointmentAdmin(appointmentId: string): Promise<void> {
   const path = `appointments/${appointmentId}`;
   try {
