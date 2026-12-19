@@ -100,7 +100,7 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) {
-    throw new Error('Administrator sign-in is required.');
+    throw new Error('Please sign in to your account to continue.');
   }
   const token = await user.getIdToken();
   const headers = new Headers(init.headers);
