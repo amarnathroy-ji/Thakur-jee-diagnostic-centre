@@ -715,7 +715,10 @@ export function BookAppointmentPage({
 
   const analyzeReportWithAi = useCallback(
     async (file: File, existingPrepared?: PreparedReportPayload) => {
-      if (categories.length === 0) return;
+      if (categories.length === 0) {
+        setAiError('Test categories are still loading. Please tap Re-Scan in a moment.');
+        return;
+      }
       setAiAnalyzing(true);
       setAiError(null);
       setAiResult(null);
@@ -740,14 +743,46 @@ export function BookAppointmentPage({
           }),
         });
 
-        const data = (await res.json().catch(() => ({}))) as Partial<ReportAiAnalysisResult> & {
-          error?: string;
-        };
+        const rawText = await res.text().catch(() => '');
+        let data: Partial<ReportAiAnalysisResult> & { error?: string } = {};
+        let isJson = false;
+        if (rawText.trim()) {
+          try {
+            data = JSON.parse(rawText) as Partial<ReportAiAnalysisResult> & { error?: string };
+            isJson = true;
+          } catch {
+            isJson = false;
+          }
+        }
 
         if (!res.ok) {
+          if (data.error) {
+            setAiError(data.error);
+          } else if (res.status === 413) {
+            setAiError(
+              'This PDF/image is too large for automatic scanning. Please upload a clearer photo or a smaller PDF.'
+            );
+          } else if (res.status === 404 || res.status === 405) {
+            setAiError(
+              'AI scanning service is unavailable right now. Please refresh or select your test categories manually below.'
+            );
+          } else if (res.status === 502 || res.status === 503 || res.status === 504) {
+            setAiError(
+              'AI scan timed out or the server was temporarily busy. Please tap Re-Scan, or upload a photo of the page.'
+            );
+          } else if (res.status === 401) {
+            setAiError('Please sign in with your verified account to use AI report scanning.');
+          } else {
+            setAiError(
+              `Unable to scan this document automatically (HTTP ${res.status}). Tap Re-Scan or select your test categories manually below.`
+            );
+          }
+          return;
+        }
+
+        if (!isJson) {
           setAiError(
-            data.error ||
-              'Unable to scan this document automatically. You can select your test categories manually below.'
+            'AI scanning service did not return a valid result. Please tap Re-Scan or select your test categories manually below.'
           );
           return;
         }
