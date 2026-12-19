@@ -29,7 +29,10 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const { fileData, mimeType, categories } = req.body || {};
+    const body = req.body || {};
+    const fileData = body.fileData || body.dataBase64;
+    const mimeType = body.mimeType || body.contentType;
+    const categories = body.categories;
 
     if (!fileData || !mimeType) {
       return res.status(400).json({ error: 'Missing fileData or mimeType' });
