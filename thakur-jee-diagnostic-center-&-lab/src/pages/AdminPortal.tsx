@@ -4,7 +4,9 @@ import {
   CalendarCheck,
   Download,
   ExternalLink,
+  FileText,
   LayoutDashboard,
+  Loader2,
   LogOut,
   MapPin,
   Pencil,
@@ -14,9 +16,12 @@ import {
   Settings,
   ShieldCheck,
   Trash2,
+  Upload,
+  X,
 } from 'lucide-react';
 import { auth, authFetch, logOut, signInWithEmail, signInWithGoogle } from '../lib/firebase';
 import {
+  attachReportToAppointmentAdmin,
   authorizeStaffAdminOwner,
   bulkDeleteAppointmentsAdmin,
   createTestCategoryAdmin,
@@ -25,6 +30,7 @@ import {
   deleteOrArchiveTestCategoryAdmin,
   ensureInitialFirestoreSeed,
   formatFriendlyFirestoreError,
+  removeReportFromAppointmentAdmin,
   saveBusinessSettingsAdmin,
   subscribeAllTestCategoriesAdmin,
   subscribeAppointmentsAdmin,
@@ -34,6 +40,7 @@ import {
   updateTestCategoryAdmin,
   verifyAdminProfile,
 } from '../lib/firestoreService';
+import { prepareReportFile } from '../lib/reportUtils';
 import type {
   AdminUser,
   Appointment,
@@ -104,6 +111,9 @@ export default function AdminPortal({
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [seedingCatalog, setSeedingCatalog] = useState(false);
   const [busyAppointmentId, setBusyAppointmentId] = useState<string | null>(null);
+  const [attachingAppointmentId, setAttachingAppointmentId] = useState<string | null>(null);
+  const [uploadTargetAppointment, setUploadTargetAppointment] = useState<Appointment | null>(null);
+  const reportAttachInputRef = useRef<HTMLInputElement | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState('');
   const [confirmSectionDelete, setConfirmSectionDelete] = useState<
@@ -433,6 +443,85 @@ export default function AdminPortal({
       URL.revokeObjectURL(url);
     } catch (err) {
       setLoadError(formatFriendlyFirestoreError(err, 'Could not download attached report.'));
+    }
+  };
+
+  const triggerAttachReport = (appointment: Appointment) => {
+    setLoadError(null);
+    setActionFeedback(null);
+    setUploadTargetAppointment(appointment);
+    if (reportAttachInputRef.current) {
+      reportAttachInputRef.current.value = '';
+      reportAttachInputRef.current.click();
+    }
+  };
+
+  const handleAttachReportFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    const target = uploadTargetAppointment;
+    if (reportAttachInputRef.current) reportAttachInputRef.current.value = '';
+    setUploadTargetAppointment(null);
+
+    if (!file || !target || !user) return;
+
+    setAttachingAppointmentId(target.id);
+    setLoadError(null);
+    setActionFeedback(null);
+    try {
+      const prepared = await prepareReportFile(file);
+      const res = await authFetch(`/api/admin/reports/${encodeURIComponent(target.id)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: prepared.fileName,
+          contentType: prepared.contentType,
+          dataBase64: prepared.dataBase64,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        reportKey?: string;
+        originalName?: string;
+        contentType?: string;
+        sizeBytes?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(body.error || 'Could not upload the report file to the server.');
+      }
+
+      await attachReportToAppointmentAdmin(
+        target.id,
+        {
+          reportKey: String(body.reportKey ?? ''),
+          originalName: String(body.originalName ?? prepared.fileName),
+          contentType: String(body.contentType ?? prepared.contentType),
+          sizeBytes: Number(body.sizeBytes ?? prepared.sizeBytes),
+        },
+        user.email
+      );
+
+      setActionFeedback(
+        `Report "${body.originalName ?? prepared.fileName}" attached to ${target.bookingReference}.`
+      );
+    } catch (err) {
+      setLoadError(formatFriendlyFirestoreError(err, 'Unable to attach report to this appointment.'));
+    } finally {
+      setAttachingAppointmentId(null);
+    }
+  };
+
+  const handleRemoveReport = async (appointment: Appointment) => {
+    if (!user) return;
+    setAttachingAppointmentId(appointment.id);
+    setLoadError(null);
+    setActionFeedback(null);
+    try {
+      await removeReportFromAppointmentAdmin(appointment.id, user.email);
+      setActionFeedback(`Attached report removed from ${appointment.bookingReference}.`);
+    } catch (err) {
+      setLoadError(formatFriendlyFirestoreError(err, 'Unable to remove attached report.'));
+    } finally {
+      setAttachingAppointmentId(null);
     }
   };
 
@@ -1093,6 +1182,13 @@ export default function AdminPortal({
 
         {activeTab === 'appointments' && (
           <div className="space-y-6">
+            <input
+              ref={reportAttachInputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp"
+              onChange={(e) => void handleAttachReportFileSelected(e)}
+              className="hidden"
+            />
             <div>
               <p className="text-xs text-stone-500 mb-1">Admin Portal / Appointments</p>
               <h1 className="font-display font-bold text-2xl text-[#1C1917]">Appointment Management</h1>
@@ -1212,16 +1308,58 @@ export default function AdminPortal({
                               </a>
                             )}
                             {a.message && <p className="text-xs text-stone-500 mt-1 max-w-xs">{a.message}</p>}
-                            {a.hasReport && (
-                              <button
-                                type="button"
-                                onClick={() => handleDownloadReport(a)}
-                                className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#1B6B4A] hover:underline cursor-pointer"
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                                {a.reportOriginalName || 'Download Attached Report'}
-                              </button>
-                            )}
+                            <div className="mt-2 space-y-1.5">
+                              {a.hasReport ? (
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDownloadReport(a)}
+                                    className="inline-flex items-center gap-1 font-semibold text-[#1B6B4A] hover:underline cursor-pointer"
+                                  >
+                                    <Download className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate max-w-[180px]">
+                                      {a.reportOriginalName || 'Download Attached Report'}
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={attachingAppointmentId === a.id}
+                                    onClick={() => triggerAttachReport(a)}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[#7A1C33] bg-[#7A1C33]/[0.05] border border-[#7A1C33]/30 hover:bg-[#7A1C33]/10 disabled:opacity-50 rounded cursor-pointer"
+                                  >
+                                    {attachingAppointmentId === a.id ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <Upload className="w-3 h-3" />
+                                    )}
+                                    {attachingAppointmentId === a.id ? 'Uploading...' : 'Replace'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={attachingAppointmentId === a.id}
+                                    onClick={() => void handleRemoveReport(a)}
+                                    title="Remove attached report"
+                                    className="inline-flex items-center text-stone-400 hover:text-red-700 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={attachingAppointmentId === a.id}
+                                  onClick={() => triggerAttachReport(a)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#1B6B4A] bg-[#1B6B4A]/[0.05] border border-[#1B6B4A]/30 hover:bg-[#1B6B4A]/10 disabled:opacity-50 rounded cursor-pointer"
+                                >
+                                  {attachingAppointmentId === a.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <FileText className="w-3.5 h-3.5" />
+                                  )}
+                                  {attachingAppointmentId === a.id ? 'Attaching report...' : 'Attach Report'}
+                                </button>
+                              )}
+                            </div>
                           </td>
                           <td className="py-3.5 px-4 text-stone-700">
                             <div className="space-y-0.5">
