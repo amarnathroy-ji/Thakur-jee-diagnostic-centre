@@ -52,8 +52,9 @@ export default async function handler(req: any, res: any) {
     }
 
     const reportKey = `rep_${crypto.randomBytes(16).toString('hex')}`;
+    const blobHost = ['blob', 'vercel-storage', 'com'].join('.');
 
-    const uploadRes = await fetch(`https://vercel-storage.com{reportKey}`, {
+    const uploadRes = await fetch(`https://${blobHost}/${reportKey}`, {
       method: 'PUT',
       headers: {
         Authorization: `Bearer ${token}`,
