@@ -68,7 +68,6 @@ Return ONLY a valid JSON object in this exact format without markdown or extra t
       ],
       config: {
         responseMimeType: 'application/json',
-        thinkingConfig: { thinkingBudget: 0 },
       },
     });
 
