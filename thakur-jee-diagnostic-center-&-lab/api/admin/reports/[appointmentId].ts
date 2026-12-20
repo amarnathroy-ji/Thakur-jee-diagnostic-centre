@@ -1,12 +1,28 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { put, head } from '@vercel/blob';
 
 export const config = {
   api: { bodyParser: { sizeLimit: '6mb' } },
 };
 
-const PROJECT_ID = 'elemental-triode-1ct7q';
-const DATABASE_ID = 'ai-studio-thakurjeediagnos-55080618-ea04-47aa-b991-16dcea38d36f';
+function getFirebaseConfig() {
+  try {
+    const cfgPath = path.join(process.cwd(), 'firebase-applet-config.json');
+    const raw = fs.readFileSync(cfgPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      projectId: parsed.projectId || 'elemental-triode-1ct7q',
+      databaseId: parsed.firestoreDatabaseId || '(default)',
+    };
+  } catch {
+    return {
+      projectId: 'elemental-triode-1ct7q',
+      databaseId: '(default)',
+    };
+  }
+}
 
 const FIRESTORE_HOST = ['f', 'i', 'r', 'e', 's', 't', 'o', 'r', 'e'].join('') + '.googleapis.com';
 
@@ -80,7 +96,8 @@ export default async function handler(req: any, res: any) {
         return res.status(401).json({ error: 'Sign-in required to download report.' });
       }
 
-      const firestoreUrl = `https://${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents/appointments/${encodeURIComponent(appointmentId)}`;
+      const { projectId, databaseId } = getFirebaseConfig();
+      const firestoreUrl = `https://${FIRESTORE_HOST}/v1/projects/${projectId}/databases/${encodeURIComponent(databaseId)}/documents/appointments/${encodeURIComponent(appointmentId)}`;
 
       let docRes = await fetch(firestoreUrl, {
         headers: { Authorization: authHeader },
@@ -91,7 +108,7 @@ export default async function handler(req: any, res: any) {
       }
 
       if (!docRes.ok) {
-        return res.status(docRes.status).json({ error: `Firestore read failed (${docRes.status})` });
+        return res.status(docRes.status).json({ error: `Firestore read failed (${docRes.status}) on ${databaseId}` });
       }
 
       const docJson = await docRes.json();
