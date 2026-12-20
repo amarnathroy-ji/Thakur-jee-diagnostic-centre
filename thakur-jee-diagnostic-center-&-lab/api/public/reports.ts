@@ -1,11 +1,7 @@
 import crypto from 'crypto';
 
 export const config = {
-  api: {
-    bodyParser: {
-      sizeLimit: '6mb',
-    },
-  },
+  api: { bodyParser: { sizeLimit: '6mb' } },
 };
 
 const ALLOWED_TYPES = new Set([
@@ -21,6 +17,11 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
+    const token = process.env.BLOB_READ_WRITE_TOKEN;
+    if (!token) {
+      return res.status(500).json({ error: 'Vercel Blob Storage is not connected yet.' });
+    }
+
     const body = req.body || {};
     const fileName = body.fileName || body.originalName || body.name || 'report.pdf';
     const rawData = body.dataBase64 || body.fileData || body.base64 || '';
@@ -29,14 +30,12 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Missing report file data.' });
     }
 
-    // Extract MIME type from data URL or request fields
     let detectedType = body.contentType || body.mimeType || body.type || '';
     const dataUrlMatch = String(rawData).match(/^data:([^;]+);base64,/);
     if (dataUrlMatch && dataUrlMatch[1]) {
       detectedType = dataUrlMatch[1];
     }
 
-    // Fallback based on file extension if needed
     if (!ALLOWED_TYPES.has(detectedType)) {
       const lower = String(fileName).toLowerCase();
       if (lower.endsWith('.png')) detectedType = 'image/png';
@@ -49,11 +48,24 @@ export default async function handler(req: any, res: any) {
     const buffer = Buffer.from(base64Clean, 'base64');
 
     if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
-      return res.status(400).json({ error: 'Invalid file size (must be under 5MB).' });
+      return res.status(400).json({ error: 'File must be under 5MB.' });
     }
 
-    // Matches REPORT_KEY_REGEX: /^rep_[a-f0-9]{32}$/
     const reportKey = `rep_${crypto.randomBytes(16).toString('hex')}`;
+
+    const uploadRes = await fetch(`https://vercel-storage.com{reportKey}`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'x-content-type': detectedType,
+        'x-add-random-suffix': '0',
+      },
+      body: buffer,
+    });
+
+    if (!uploadRes.ok) {
+      throw new Error('Failed to store file in cloud storage.');
+    }
 
     return res.status(200).json({
       reportKey,
@@ -62,8 +74,6 @@ export default async function handler(req: any, res: any) {
       sizeBytes: buffer.length,
     });
   } catch (err: any) {
-    return res.status(500).json({
-      error: err?.message || 'Failed to process report upload.',
-    });
+    return res.status(500).json({ error: err?.message || 'Upload failed.' });
   }
 }
