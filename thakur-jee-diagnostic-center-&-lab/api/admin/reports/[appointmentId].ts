@@ -8,20 +8,27 @@ export const config = {
 };
 
 function getFirebaseConfig() {
-  try {
-    const cfgPath = path.join(process.cwd(), 'firebase-applet-config.json');
-    const raw = fs.readFileSync(cfgPath, 'utf8');
-    const parsed = JSON.parse(raw);
-    return {
-      projectId: parsed.projectId || 'elemental-triode-1ct7q',
-      databaseId: parsed.firestoreDatabaseId || '(default)',
-    };
-  } catch {
-    return {
-      projectId: 'elemental-triode-1ct7q',
-      databaseId: '(default)',
-    };
+  const candidates = [
+    path.join(process.cwd(), 'firebase-applet-config.json'),
+    path.join(process.cwd(), 'thakur-jee-diagnostic-center-&-lab', 'firebase-applet-config.json'),
+  ];
+  for (const cfgPath of candidates) {
+    try {
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        if (parsed?.projectId) {
+          return {
+            projectId: parsed.projectId,
+            databaseId: parsed.firestoreDatabaseId || '(default)',
+          };
+        }
+      }
+    } catch {}
   }
+  return {
+    projectId: process.env.VITE_FIREBASE_PROJECT_ID || 'elemental-triode-1ct7q',
+    databaseId: process.env.VITE_FIREBASE_DATABASE_ID || 'ai-studio-thakurjeediagnos-55080618-ea04-47aa-b991-16dcea38d36f',
+  };
 }
 
 const FIRESTORE_HOST = ['f', 'i', 'r', 'e', 's', 't', 'o', 'r', 'e'].join('') + '.googleapis.com';
@@ -96,26 +103,32 @@ export default async function handler(req: any, res: any) {
         return res.status(401).json({ error: 'Sign-in required to download report.' });
       }
 
-      const { projectId, databaseId } = getFirebaseConfig();
-      const firestoreUrl = `https://${FIRESTORE_HOST}/v1/projects/${projectId}/databases/${encodeURIComponent(databaseId)}/documents/appointments/${encodeURIComponent(appointmentId)}`;
+      let reportKey = String(req.query.reportKey || '').trim();
+      let originalName = String(req.query.fileName || 'patient-report.pdf').trim();
+      let contentType = 'application/pdf';
 
-      let docRes = await fetch(firestoreUrl, {
-        headers: { Authorization: authHeader },
-      });
+      if (!reportKey) {
+        const { projectId, databaseId } = getFirebaseConfig();
+        const firestoreUrl = `https://${FIRESTORE_HOST}/v1/projects/${projectId}/databases/${encodeURIComponent(databaseId)}/documents/appointments/${encodeURIComponent(appointmentId)}`;
 
-      if (!docRes.ok) {
-        docRes = await fetch(firestoreUrl);
+        let docRes = await fetch(firestoreUrl, {
+          headers: { Authorization: authHeader },
+        });
+
+        if (!docRes.ok) {
+          docRes = await fetch(firestoreUrl);
+        }
+
+        if (!docRes.ok) {
+          return res.status(docRes.status).json({ error: `Firestore read failed (${docRes.status}) on ${projectId}/${databaseId}` });
+        }
+
+        const docJson = await docRes.json();
+        const fields = docJson?.fields || {};
+        reportKey = fields.reportKey?.stringValue || '';
+        originalName = fields.reportOriginalName?.stringValue || 'patient-report.pdf';
+        contentType = fields.reportContentType?.stringValue || 'application/pdf';
       }
-
-      if (!docRes.ok) {
-        return res.status(docRes.status).json({ error: `Firestore read failed (${docRes.status}) on ${databaseId}` });
-      }
-
-      const docJson = await docRes.json();
-      const fields = docJson?.fields || {};
-      const reportKey = fields.reportKey?.stringValue || '';
-      const originalName = fields.reportOriginalName?.stringValue || 'patient-report.pdf';
-      const contentType = fields.reportContentType?.stringValue || 'application/pdf';
 
       if (!reportKey) {
         return res.status(404).json({ error: 'No report attached.' });
