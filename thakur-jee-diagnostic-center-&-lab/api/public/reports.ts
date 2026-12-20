@@ -60,12 +60,14 @@ export default async function handler(req: any, res: any) {
         Authorization: `Bearer ${token}`,
         'x-content-type': detectedType,
         'x-add-random-suffix': '0',
+        'x-access': 'private',
       },
       body: buffer,
     });
 
     if (!uploadRes.ok) {
-      throw new Error('Failed to store file in cloud storage.');
+      const errText = await uploadRes.text().catch(() => '');
+      throw new Error(`Failed to store file in cloud storage. ${errText}`);
     }
 
     return res.status(200).json({
