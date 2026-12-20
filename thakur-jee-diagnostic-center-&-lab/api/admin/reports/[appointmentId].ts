@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { put, get } from '@vercel/blob';
+import { put, head } from '@vercel/blob';
 
 export const config = {
   api: { bodyParser: { sizeLimit: '6mb' } },
