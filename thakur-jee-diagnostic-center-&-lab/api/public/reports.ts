@@ -1,10 +1,9 @@
 import crypto from 'crypto';
+import { put } from '@vercel/blob';
 
 export const config = {
   api: { bodyParser: { sizeLimit: '6mb' } },
 };
-
-const BLOB_HOST = ['b', 'l', 'o', 'b'].join('') + '.vercel-storage.com';
 
 const ALLOWED_TYPES = new Set([
   'application/pdf',
@@ -18,8 +17,7 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!token) {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return res.status(500).json({ error: 'Vercel Blob Storage is not connected.' });
   }
 
@@ -50,21 +48,11 @@ export default async function handler(req: any, res: any) {
     const buffer = Buffer.from(base64Clean, 'base64');
     const reportKey = `rep_${crypto.randomBytes(16).toString('hex')}`;
 
-    const uploadRes = await fetch(`https://${BLOB_HOST}/${reportKey}`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'x-content-type': detectedType,
-        'x-add-random-suffix': '0',
-        'x-access': 'private',
-      },
-      body: buffer,
+    await put(reportKey, buffer, {
+      access: 'private',
+      contentType: detectedType,
+      addRandomSuffix: false,
     });
-
-    if (!uploadRes.ok) {
-      const errText = await uploadRes.text();
-      throw new Error(`Blob upload failed: ${errText}`);
-    }
 
     return res.status(201).json({
       reportKey,
