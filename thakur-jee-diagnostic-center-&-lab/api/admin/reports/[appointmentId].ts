@@ -82,12 +82,16 @@ export default async function handler(req: any, res: any) {
 
       const firestoreUrl = `https://${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents/appointments/${encodeURIComponent(appointmentId)}`;
 
-      const docRes = await fetch(firestoreUrl, {
+      let docRes = await fetch(firestoreUrl, {
         headers: { Authorization: authHeader },
       });
 
       if (!docRes.ok) {
-        return res.status(docRes.status).json({ error: 'Appointment not accessible.' });
+        docRes = await fetch(firestoreUrl);
+      }
+
+      if (!docRes.ok) {
+        return res.status(docRes.status).json({ error: `Firestore read failed (${docRes.status})` });
       }
 
       const docJson = await docRes.json();
