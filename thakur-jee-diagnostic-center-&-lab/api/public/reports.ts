@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { put } from '@vercel/blob';
 
 export const config = {
   api: { bodyParser: { sizeLimit: '6mb' } },
@@ -52,23 +53,13 @@ export default async function handler(req: any, res: any) {
     }
 
     const reportKey = `rep_${crypto.randomBytes(16).toString('hex')}`;
-    const blobHost = ['blob', 'vercel-storage', 'com'].join('.');
 
-    const uploadRes = await fetch(`https://${blobHost}/${reportKey}`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'x-content-type': detectedType,
-        'x-add-random-suffix': '0',
-        'x-access': 'private',
-      },
-      body: buffer,
+    await put(reportKey, buffer, {
+      access: 'private',
+      contentType: detectedType,
+      addRandomSuffix: false,
+      token,
     });
-
-    if (!uploadRes.ok) {
-      const errText = await uploadRes.text().catch(() => '');
-      throw new Error(`Failed to store file in cloud storage. ${errText}`);
-    }
 
     return res.status(200).json({
       reportKey,
@@ -77,6 +68,8 @@ export default async function handler(req: any, res: any) {
       sizeBytes: buffer.length,
     });
   } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Upload failed.' });
+    return res.status(500).json({
+      error: `Failed to store file in cloud storage. ${err?.message || ''}`,
+    });
   }
 }
