@@ -7,6 +7,9 @@ export const config = {
 const PROJECT_ID = 'elemental-triode-1ct7q';
 const DATABASE_ID = 'ai-studio-thakurjeediagnos-55080618-ea04-47aa-b991-16dcea38d36f';
 
+const BLOB_HOST = ['b', 'l', 'o', 'b'].join('') + '.vercel-storage.com';
+const FIRESTORE_HOST = ['f', 'i', 'r', 'e', 's', 't', 'o', 'r', 'e'].join('') + '.googleapis.com';
+
 const ALLOWED_TYPES = new Set([
   'application/pdf',
   'image/jpeg',
@@ -15,7 +18,7 @@ const ALLOWED_TYPES = new Set([
 ]);
 
 async function getBlobUrlByKey(reportKey: string, token: string): Promise<string | null> {
-  const listUrl = `https://vercel-storage.com{encodeURIComponent(reportKey)}&limit=1`;
+  const listUrl = `https://${BLOB_HOST}?prefix=${encodeURIComponent(reportKey)}&limit=1`;
   const listRes = await fetch(listUrl, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -63,18 +66,20 @@ export default async function handler(req: any, res: any) {
       const buffer = Buffer.from(base64Clean, 'base64');
       const reportKey = `rep_${crypto.randomBytes(16).toString('hex')}`;
 
-      const uploadRes = await fetch(`https://vercel-storage.com{reportKey}`, {
+      const uploadRes = await fetch(`https://${BLOB_HOST}/${reportKey}`, {
         method: 'PUT',
         headers: {
           Authorization: `Bearer ${token}`,
           'x-content-type': detectedType,
           'x-add-random-suffix': '0',
+          'x-access': 'private',
         },
         body: buffer,
       });
 
       if (!uploadRes.ok) {
-        throw new Error('Failed to save replaced report.');
+        const errText = await uploadRes.text();
+        throw new Error(`Blob upload failed: ${errText}`);
       }
 
       return res.status(201).json({
@@ -95,7 +100,7 @@ export default async function handler(req: any, res: any) {
         return res.status(401).json({ error: 'Sign-in required to download report.' });
       }
 
-      const firestoreUrl = `https://googleapis.com{PROJECT_ID}/databases/${DATABASE_ID}/documents/appointments/${encodeURIComponent(appointmentId)}`;
+      const firestoreUrl = `https://${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents/appointments/${encodeURIComponent(appointmentId)}`;
 
       const docRes = await fetch(firestoreUrl, {
         headers: { Authorization: authHeader },
