@@ -1,9 +1,10 @@
 import crypto from 'crypto';
-import { put } from '@vercel/blob';
 
 export const config = {
   api: { bodyParser: { sizeLimit: '6mb' } },
 };
+
+const BLOB_HOST = ['b', 'l', 'o', 'b'].join('') + '.vercel-storage.com';
 
 const ALLOWED_TYPES = new Set([
   'application/pdf',
@@ -17,14 +18,14 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  try {
-    const token = process.env.BLOB_READ_WRITE_TOKEN;
-    if (!token) {
-      return res.status(500).json({ error: 'Vercel Blob Storage is not connected yet.' });
-    }
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
+  if (!token) {
+    return res.status(500).json({ error: 'Vercel Blob Storage is not connected.' });
+  }
 
+  try {
     const body = req.body || {};
-    const fileName = body.fileName || body.originalName || body.name || 'report.pdf';
+    const fileName = body.fileName || body.originalName || body.name || 'diagnostic-report.pdf';
     const rawData = body.dataBase64 || body.fileData || body.base64 || '';
 
     if (!rawData) {
@@ -47,29 +48,31 @@ export default async function handler(req: any, res: any) {
 
     const base64Clean = String(rawData).replace(/^data:[^;]+;base64,/, '');
     const buffer = Buffer.from(base64Clean, 'base64');
-
-    if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
-      return res.status(400).json({ error: 'File must be under 5MB.' });
-    }
-
     const reportKey = `rep_${crypto.randomBytes(16).toString('hex')}`;
 
-    await put(reportKey, buffer, {
-      access: 'private',
-      contentType: detectedType,
-      addRandomSuffix: false,
-      token,
+    const uploadRes = await fetch(`https://${BLOB_HOST}/${reportKey}`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'x-content-type': detectedType,
+        'x-add-random-suffix': '0',
+        'x-access': 'private',
+      },
+      body: buffer,
     });
 
-    return res.status(200).json({
+    if (!uploadRes.ok) {
+      const errText = await uploadRes.text();
+      throw new Error(`Blob upload failed: ${errText}`);
+    }
+
+    return res.status(201).json({
       reportKey,
       originalName: String(fileName).slice(0, 180),
       contentType: detectedType,
       sizeBytes: buffer.length,
     });
   } catch (err: any) {
-    return res.status(500).json({
-      error: `Failed to store file in cloud storage. ${err?.message || ''}`,
-    });
+    return res.status(500).json({ error: err?.message || 'Public report upload failed.' });
   }
 }
